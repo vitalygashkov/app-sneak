@@ -14,6 +14,7 @@ export class Feed extends EventEmitter {
     super();
     this.feed = [];
     this.sources = sources;
+    this.initializedSources = new WeakSet();
   }
 
   async addSource(source) {
@@ -30,7 +31,18 @@ export class Feed extends EventEmitter {
 
     for (const source of this.sources) {
       console.log(`[${dateNow()}] Fetching posts from ${source.url}`);
-      const posts = await source.fetchPosts();
+      let posts;
+      try {
+        posts = await source.fetchPosts();
+      } catch (error) {
+        console.error(`[${dateNow()}] Failed to fetch posts from ${source.url}:`, error);
+        continue;
+      }
+
+      const isFirstSuccess = !this.initializedSources.has(source);
+      this.initializedSources.add(source);
+      const shouldSkipEmit = skipEmit || isFirstSuccess;
+
       console.log(`[${dateNow()}] Found ${posts.length} posts`);
 
       for (const post of posts) {
@@ -41,7 +53,7 @@ export class Feed extends EventEmitter {
         }
         console.log(`[${dateNow()}] [${post.author}] ${post.title}: ${post.link}`);
         this.feed.push(post);
-        if (skipEmit) continue;
+        if (shouldSkipEmit) continue;
         this.emit('update', post);
         await this.onUpdate?.(post);
       }

@@ -1,87 +1,81 @@
+const APP_NAME_RULES = [
+  { name: 'Газпромбанк Инвестиции', pattern: /газпром(?:[\s-]?банк)?[\s-]*инвестици/ },
+  { name: 'Газпромнефть', pattern: /газпром[\s-]?нефть/ },
+  { name: 'Газпромбанк', pattern: /газпром[\s-]?банк/ },
+  { name: 'Почта Банк', pattern: /почта[\s-]?банк/ },
+  { name: 'Совкомбанк Бизнес', pattern: /совком[\s-]?банк[\s-]*бизнес/ },
+  { name: 'Халва – Совкомбанк', pattern: /совком[\s-]?банк|(?<![a-zа-яё0-9])совок(?![a-zа-яё0-9])/ },
+
+  { name: 'СберKids', pattern: /сбер[\s-]?kids/ },
+  { name: 'СберМобайл', pattern: /сбер[\s-]?мобайл/ },
+  { name: 'СберИнвестиции', pattern: /сбер(?:банк)?[\s-]?инвестици|зелен(?:ые|ый|ых)\s+инвестици/ },
+  { name: 'СберБизнес', pattern: /сбер(?:банк)?[\s-]?бизнес/ },
+  { name: 'СберЗвук', pattern: /сбер[\s-]?звук/ },
+  { name: 'Сбер', pattern: /сбер|зелен(?:ый|ого)\s+банк/ },
+  { name: 'GigaChat', pattern: /гига[\s-]?чат|giga[\s-]?chat/ },
+
+  { name: 'Рокетбанк', pattern: /рокет[\s-]?банк/ },
+  { name: 'Т-Бизнес', pattern: /(?<![a-zа-яё0-9])(?:т(?:[\s-]?банк)?|тинькофф)[\s-]?бизнес/ },
+  { name: 'Т-Инвестиции', pattern: /(?<![a-zа-яё0-9])(?:т(?:[\s-]?банк)?|тинькофф)[\s-]?инвестици/ },
+  { name: 'Т-Банк', pattern: /(?<![a-zа-яё0-9])(?:т[\s-]?банк|тинькофф)|желт(?:ый|ого)\s+банк/ },
+
+  { name: 'Альфа-Инвестиции', pattern: /альфа(?:[\s-]?банк)?[\s-]?инвестици/ },
+  { name: 'Альфа-Бизнес', pattern: /альфа(?:[\s-]?банк)?[\s-]?бизнес|(?<![a-zа-яё0-9])а-бизнес/ },
+  { name: 'Альфа-Банк', pattern: /альфа[\s-]?банк|красн(?:ый|ого)\s+банк/ },
+
+  { name: 'ВТБ Инвестиции', pattern: /(?<![a-zа-яё0-9])втб[\s-]?инвестици/ },
+  { name: 'ВТБ Бизнес', pattern: /(?<![a-zа-яё0-9])втб[\s-]?бизнес/ },
+  { name: 'ВТБ', pattern: /(?<![a-zа-яё0-9])втб(?![a-zа-яё0-9])|син(?:ий|его)\s+банк/ },
+
+  { name: 'Уралсиб Онлайн', pattern: /(?:ural|урал)[\s-]?сиб/ },
+  { name: 'НОВИКОМ', pattern: /новиком/ },
+  { name: 'БКС Банк', pattern: /бкс[\s-]?банк/ },
+  { name: 'МТС Деньги', pattern: /мтс[\s-]?деньги|экси[\s-]?банк/ },
+  { name: 'ЮMoney', pattern: /юмани/ },
+  { name: 'Домклик', pattern: /дом[\s-]?клик/ },
+  { name: 'ДОМ.РФ', pattern: /дом[\s.-]?рф/ },
+
+  { name: 'БСПБ', pattern: /бспб/ },
+  { name: 'ПСБ', pattern: /(?<![a-zа-яё0-9])псб(?![a-zа-яё0-9])/ },
+  { name: 'Россельхозбанк', pattern: /(?<![a-zа-яё0-9])рсхб(?![a-zа-яё0-9])|росс?ельхозбанк/ },
+  { name: 'Точка Банк', pattern: /точка[\s-]?банк/ },
+  { name: 'УБРиР', pattern: /убрир/ },
+  { name: 'Модульбанк', pattern: /модуль[\s-]?банк/ },
+  { name: 'МКБ', pattern: /(?<![a-zа-яё0-9])мкб(?![a-zа-яё0-9])/ },
+  { name: 'Банк Синара', pattern: /синара[\s-]?банк|банк[\s-]?синара/ },
+  { name: 'Сургутнефтегазбанк', pattern: /сургутнефтегазбанк/ },
+  { name: 'Банк Зенит', pattern: /зенит[\s-]?банк|банк[\s-]?зенит/ },
+  { name: 'Финуслуги', pattern: /[фf]инуслуги/ },
+
+  { name: 'S7 Airlines', pattern: /(?<![a-zа-яё0-9])s7(?![a-zа-яё0-9])/ },
+  { name: 'VK Музыка', pattern: /(?<![a-zа-яё0-9])(?:vk|вк)[\s-]?музык/ },
+  { name: 'VK', pattern: /(?<![a-zа-яё0-9])(?:vk|вк)(?![a-zа-яё0-9])/ },
+  { name: 'MAX', pattern: /(?<![a-zа-яё0-9])макс(?![a-zа-яё0-9])/ },
+  { name: 'Авито', pattern: /авито/ },
+  { name: 'РЖД', pattern: /(?<![a-zа-яё0-9])ржд(?![a-zа-яё0-9])/ },
+  { name: 'Лента Онлайн', pattern: /лента[\s-]?онлайн/ },
+  { name: 'Yota', pattern: /(?<![a-zа-яё0-9])yota(?![a-zа-яё0-9])/ },
+  { name: 'Тройка', pattern: /тройка/ },
+  { name: 'ЕАПТЕКА', pattern: /еаптека/ },
+  { name: 'Rutube', pattern: /rutube/ },
+  { name: 'Premier', pattern: /(?<![a-zа-яё0-9])premier(?![a-zа-яё0-9])/ },
+];
+
 export const parseAppName = (text) => {
-  const match = (parts) => {
-    return (
-      lowercase.includes(parts.join(' ')) || lowercase.includes(parts.join('-')) || lowercase.includes(parts.join(''))
-    );
-  };
+  const normalized = text
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/(?<![a-z0-9])vk\.com\S*/gi, ' ')
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/\s*[-–—]\s*/g, '-')
+    .replace(/\s+/g, ' ');
 
-  const lowercase = text.toLowerCase();
-
-  if (match(['газпром', 'банк'])) {
-    return 'Газпромбанк';
-  }
-  if (match(['почта', 'банк'])) {
-    return 'Почта Банк';
-  }
-  if (match(['совком', 'банк'])) {
-    return 'Халва – Совкомбанк';
+  for (const rule of APP_NAME_RULES) {
+    if (rule.pattern.test(normalized)) {
+      return rule.name;
+    }
   }
 
-  if (match(['сбер', 'kids'])) {
-    return 'СберKids';
-  }
-  if (match(['сбер', 'мобайл'])) {
-    return 'СберМобайл';
-  }
-  if (match(['сбер', 'инвестиции'])) {
-    return 'СберИнвестиции';
-  }
-  if (match(['сбер', 'бизнес'])) {
-    return 'СберБизнес';
-  }
-  if (match(['сбер'])) {
-    return 'Сбер';
-  }
-  if (match(['гига', 'чат']) || match(['giga', 'chat'])) {
-    return 'GigaChat';
-  }
-
-  if (match(['рокетбанк'])) {
-    return 'Рокетбанк';
-  }
-  if (match(['т', 'банк'])) {
-    return 'Т-Банк';
-  }
-  if (match(['т', 'инвестици'])) {
-    return 'Т-Инвестиции';
-  }
-  if (match(['альфа', 'банк'])) {
-    return 'Альфа-Банк';
-  }
-  if (match(['альфа', 'инвестиции']) || match(['альфабанк', 'инвестиции'])) {
-    return 'Альфа-Инвестиции';
-  }
-  if (match(['альфа', 'бизнес']) || match(['альфабанк', 'бизнес'])) {
-    return 'Альфа-Бизнес';
-  }
-
-  if (match(['ural', 'сиб']) || match(['урал', 'сиб'])) {
-    return 'Уралсиб Онлайн';
-  }
-  if (match(['новиком'])) {
-    return 'НОВИКОМ';
-  }
-  if (match(['бкс', 'банк'])) {
-    return 'БКС Банк';
-  }
-  if (match(['мтс', 'деньги']) || match(['экси', 'банк'])) {
-    return 'МТС Деньги';
-  }
-  if (match(['юмани'])) {
-    return 'ЮMoney';
-  }
-  if (match(['дом', 'клик'])) {
-    return 'Домклик';
-  }
-
-  if (match(['бспб'])) {
-    return 'БСПБ';
-  }
-  if (match(['псб'])) {
-    return 'ПСБ';
-  }
-
-  if (match(['s7'])) {
-    return 'S7 Airlines';
-  }
+  return undefined;
 };
