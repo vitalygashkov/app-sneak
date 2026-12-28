@@ -27,13 +27,14 @@ ${anchor(vtb)} - ВТБ инвестиции<br /><br />${anchor(alfa)} - Аль
 
 it('shares an app heading with the links below it that have no name of their own', () => {
   const link = (id) => `<a href="https://apps.apple.com/app/id${id}">https://apps.apple.com/app/id${id}</a>`;
-  const html = `ВТБ Инвестиции<br />${link(1)} (Россия)<br />${link(2)} (Казахстан)<br />Альфа-Банк<br />${link(3)}<br />${link(4)}<br />${link(5)} - Сбер`;
+  const html = `ВТБ Инвестиции<br />${link(1)} (Россия)<br />${link(2)} (Казахстан)<br />Альфа-Банк<br />${link(3)}<br />${link(4)}<br />${link(5)} - Озон<br />Новый Банк<br />${link(6)} (Россия)`;
 
   expect(extractAppEntries(html).map((entry) => entry.text)).toEqual([
     'ВТБ Инвестиции (Россия)',
     'ВТБ Инвестиции (Казахстан)',
     'Альфа-Банк',
     'Альфа-Банк',
-    '- Сбер',
+    '- Озон',
+    'Новый Банк (Россия)',
   ]);
 });

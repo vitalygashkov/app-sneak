@@ -1,5 +1,4 @@
 import { isAppLink } from './app-link.js';
-import { parseAppName } from './app-name.js';
 
 const NAMED_ENTITIES = Object.assign(Object.create(null), {
   nbsp: ' ',
@@ -128,6 +127,8 @@ const stripSameLinePrefix = (segment, consumedSuffix) => {
   return segment.slice(0, segment.length - consumedSuffix.length).trim();
 };
 
+const isNote = (text) => /^\([^()]*\)$/.test(text);
+
 /**
  * Pairs every app link in a post with the text that describes it, so posts listing several apps keep their names apart.
  * `resolutions` maps each anchor to `{ status: 'resolved' | 'unresolved' | 'skip', link }`.
@@ -173,14 +174,14 @@ export const pairLinksWithContext = (contentHtml, allAnchors, resolutions) => {
   const sameLines = candidates.map((_, index) => getSameLineContext(tokenizedText, index));
 
   const results = [];
-  // Last app name seen on its own line, shared by the links below it that carry no name themselves
+  // Last text on its own line, shared by the links below it that have no text or only a note like "(Россия)"
   let heading = '';
   for (let i = 0; i < candidates.length; i++) {
     const entry = candidates[i];
     const prevAfter = i > 0 ? sameLines[i - 1].after : '';
     const before = stripSameLineSuffix(segments[i] ?? '', prevAfter);
     const above = stripSameLinePrefix(before, sameLines[i].before);
-    if (parseAppName(above)) heading = above;
+    if (above) heading = above;
     if (!entry.link) continue;
 
     const anchorLabel = RAW_URL_PATTERN.test(entry.anchorText) ? '' : entry.anchorText;
@@ -188,7 +189,7 @@ export const pairLinksWithContext = (contentHtml, allAnchors, resolutions) => {
 
     if (sameLine.before || sameLine.after) {
       const text = joinCleanParts([sameLine.before, anchorLabel, sameLine.after]);
-      results.push({ link: entry.link, text: parseAppName(text) ? text : joinCleanParts([heading, text]) });
+      results.push({ link: entry.link, text: isNote(text) ? joinCleanParts([heading, text]) : text });
       continue;
     }
 
@@ -202,7 +203,7 @@ export const pairLinksWithContext = (contentHtml, allAnchors, resolutions) => {
       side = defaultSide;
     }
 
-    const adjacentText = (side === 'after' ? after : before) || (parseAppName(anchorLabel) ? '' : heading);
+    const adjacentText = (side === 'after' ? after : before) || (anchorLabel ? '' : heading);
     const text =
       side === 'after' ? joinCleanParts([anchorLabel, adjacentText]) : joinCleanParts([adjacentText, anchorLabel]);
     results.push({ link: entry.link, text });
