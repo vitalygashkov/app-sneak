@@ -1,4 +1,5 @@
 import { isAppLink } from './app-link.js';
+import { parseAppName } from './app-name.js';
 
 const NAMED_ENTITIES = Object.assign(Object.create(null), {
   nbsp: ' ',
@@ -172,24 +173,26 @@ export const pairLinksWithContext = (contentHtml, allAnchors, resolutions) => {
   const sameLines = candidates.map((_, index) => getSameLineContext(tokenizedText, index));
 
   const results = [];
+  // Last app name seen on its own line, shared by the links below it that carry no name themselves
+  let heading = '';
   for (let i = 0; i < candidates.length; i++) {
     const entry = candidates[i];
+    const prevAfter = i > 0 ? sameLines[i - 1].after : '';
+    const before = stripSameLineSuffix(segments[i] ?? '', prevAfter);
+    const above = stripSameLinePrefix(before, sameLines[i].before);
+    if (parseAppName(above)) heading = above;
     if (!entry.link) continue;
 
     const anchorLabel = RAW_URL_PATTERN.test(entry.anchorText) ? '' : entry.anchorText;
     const sameLine = sameLines[i];
 
     if (sameLine.before || sameLine.after) {
-      results.push({
-        link: entry.link,
-        text: joinCleanParts([sameLine.before, anchorLabel, sameLine.after]),
-      });
+      const text = joinCleanParts([sameLine.before, anchorLabel, sameLine.after]);
+      results.push({ link: entry.link, text: parseAppName(text) ? text : joinCleanParts([heading, text]) });
       continue;
     }
 
-    const prevAfter = i > 0 ? sameLines[i - 1].after : '';
     const nextBefore = i + 1 < candidates.length ? sameLines[i + 1].before : '';
-    const before = stripSameLineSuffix(segments[i] ?? '', prevAfter);
     const after = stripSameLinePrefix(segments[i + 1] ?? '', nextBefore);
 
     let side;
@@ -199,7 +202,7 @@ export const pairLinksWithContext = (contentHtml, allAnchors, resolutions) => {
       side = defaultSide;
     }
 
-    const adjacentText = side === 'after' ? after : before;
+    const adjacentText = (side === 'after' ? after : before) || (parseAppName(anchorLabel) ? '' : heading);
     const text =
       side === 'after' ? joinCleanParts([anchorLabel, adjacentText]) : joinCleanParts([adjacentText, anchorLabel]);
     results.push({ link: entry.link, text });

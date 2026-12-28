@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { adaptAppPost } from '../src/app-post.js';
+import { extractAppEntries } from '../src/link-context.js';
 import { _4pdaSource } from '../src/sources/4pda.js';
 
 it('emits every app of a 4PDA post with its own name', async () => {
@@ -21,5 +22,18 @@ ${anchor(vtb)} - ВТБ инвестиции<br /><br />${anchor(alfa)} - Аль
   expect(posts.map(({ title, link }) => ({ title, link }))).toEqual([
     { title: 'ВТБ Инвестиции', link: vtb },
     { title: 'Альфа-Банк Беларусь', link: alfa },
+  ]);
+});
+
+it('shares an app heading with the links below it that have no name of their own', () => {
+  const link = (id) => `<a href="https://apps.apple.com/app/id${id}">https://apps.apple.com/app/id${id}</a>`;
+  const html = `ВТБ Инвестиции<br />${link(1)} (Россия)<br />${link(2)} (Казахстан)<br />Альфа-Банк<br />${link(3)}<br />${link(4)}<br />${link(5)} - Сбер`;
+
+  expect(extractAppEntries(html).map((entry) => entry.text)).toEqual([
+    'ВТБ Инвестиции (Россия)',
+    'ВТБ Инвестиции (Казахстан)',
+    'Альфа-Банк',
+    'Альфа-Банк',
+    '- Сбер',
   ]);
 });
