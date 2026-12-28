@@ -196,8 +196,13 @@ export const pairLinksWithContext = (contentHtml, allAnchors, resolutions) => {
     const nextBefore = i + 1 < candidates.length ? sameLines[i + 1].before : '';
     const after = stripSameLinePrefix(segments[i + 1] ?? '', nextBefore);
 
+    // With names above links, text below this link already belongs to the next one
+    const afterIsNextHeading = defaultSide === 'before' && Boolean(heading) && i + 1 < candidates.length;
+
     let side;
-    if (Boolean(before) !== Boolean(after)) {
+    if (!before && afterIsNextHeading) {
+      side = 'before';
+    } else if (Boolean(before) !== Boolean(after)) {
       side = after ? 'after' : 'before';
     } else {
       side = defaultSide;
