@@ -1,0 +1,25 @@
+import { expect, it } from 'vitest';
+import { adaptAppPost } from '../src/app-post.js';
+import { _4pdaSource } from '../src/sources/4pda.js';
+
+it('emits every app of a 4PDA post with its own name', async () => {
+  const anchor = (href) => `<a title="Ссылка" rel="nofollow" href="${href}" target="_blank">${href}</a>`;
+  const vtb = 'https://apps.apple.com/ru/app/id6825755059';
+  const alfa = 'https://apps.apple.com/ru/app/id6828524389';
+  const rss = `<?xml version="1.0"?><rss><channel><item>
+    <title>author</title>
+    <link>https://4pda.to/forum/index.php?act=findpost&amp;pid=1</link>
+    <description><![CDATA[
+${anchor(vtb)} - ВТБ инвестиции<br /><br />${anchor(alfa)} - Альфа Банк Беларусь
+]]></description>
+    <pubDate>Mon, 28 Dec 2026 08:31:17 +0000</pubDate>
+  </item></channel></rss>`;
+  const source = new _4pdaSource('https://4pda.example/rss', { fetch: async () => new Response(rss) });
+
+  const posts = await source.with(adaptAppPost).fetchPosts();
+
+  expect(posts.map(({ title, link }) => ({ title, link }))).toEqual([
+    { title: 'ВТБ Инвестиции', link: vtb },
+    { title: 'Альфа-Банк Беларусь', link: alfa },
+  ]);
+});

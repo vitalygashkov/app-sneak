@@ -27,6 +27,9 @@ describe('parseAppName', () => {
     expect(parseAppName('новый Макс на айфон')).toBe('MAX');
     expect(parseAppName('ВК все регионы')).toBe('VK');
     expect(parseAppName('VK Музыка (Аудиотропа)')).toBe('VK Музыка');
+    expect(parseAppName('ВК Видео')).toBe('VK Видео');
+    expect(parseAppName('VK Video')).toBe('VK Видео');
+    expect(parseAppName('Альфа Банк Беларусь')).toBe('Альфа-Банк Беларусь');
     expect(parseAppName('Питер тройка')).toBe('Тройка');
     expect(parseAppName('Дом РФ')).toBe('ДОМ.РФ');
     expect(parseAppName('Точка Банк (Breathio)')).toBe('Точка Банк');

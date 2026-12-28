@@ -1,19 +1,7 @@
 import { fetch as defaultFetch } from '../http.js';
 import { getAppId, hasAppLink, isAppLink } from '../app-link.js';
+import { RAW_URL_PATTERN, extractAnchors, pairLinksWithContext, stripTagsToText } from '../link-context.js';
 import { Source } from '../source.js';
-
-const NAMED_ENTITIES = Object.assign(Object.create(null), {
-  nbsp: ' ',
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  mdash: '—',
-  ndash: '–',
-  laquo: '«',
-  raquo: '»',
-});
 
 const CHALLENGE_MARKERS = [
   'challenge-platform',
@@ -25,45 +13,8 @@ const CHALLENGE_MARKERS = [
   'h-captcha',
 ];
 
-const LINK_PLACEHOLDER_PREFIX = '\u0000LINK_';
-const LINK_PLACEHOLDER_SUFFIX = '\u0000';
-const RAW_URL_PATTERN = /^https?:\/\//i;
 const COMMENT_HEADER_LOOKBACK_CHARS = 3000;
 const MAX_RESOLVED_LINKS_CACHE = 2000;
-const MAX_UNICODE_CODE_POINT = 0x10ffff;
-
-const decodeHtmlEntities = (text) =>
-  text
-    .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (match, dec, hex, name) => {
-      if (name) return NAMED_ENTITIES[name.toLowerCase()] ?? match;
-      const codePoint = dec ? Number(dec) : parseInt(hex, 16);
-      if (!Number.isInteger(codePoint) || codePoint < 0 || codePoint > MAX_UNICODE_CODE_POINT) {
-        return match;
-      }
-      return String.fromCodePoint(codePoint);
-    })
-    .replace(/\u00a0/g, ' ');
-
-const stripTagsToText = (html) =>
-  decodeHtmlEntities(html.replace(/<[^>]+>/g, ' '))
-    .replace(/\s+/g, ' ')
-    .trim();
-
-const htmlToLines = (html) => {
-  const withBreaks = html
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(?:p|li|div)>/gi, '\n')
-    .replace(/<(?:p|li|div)\b[^>]*>/gi, '\n')
-    .replace(/<[^>]+>/g, '');
-
-  const decoded = decodeHtmlEntities(withBreaks);
-  return decoded
-    .split('\n')
-    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
-    .join('\n')
-    .replace(/\n{2,}/g, '\n')
-    .trim();
-};
 
 const extractBalancedDiv = (html, openTagStart) => {
   const openTagEnd = html.indexOf('>', openTagStart);
@@ -160,34 +111,6 @@ export const parseComments = (pageHtml) => {
   return parseCommentsFromListHtml(commentListHtml);
 };
 
-const extractAnchors = (contentHtml, baseUrl) => {
-  const anchorPattern = /<a\b[^>]*\bhref\s*=\s*"([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
-  const anchors = [];
-  let match;
-
-  while ((match = anchorPattern.exec(contentHtml)) !== null) {
-    const rawHref = decodeHtmlEntities(match[1]).trim();
-    if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) continue;
-
-    let href;
-    try {
-      href = new URL(rawHref, baseUrl).href;
-    } catch {
-      continue;
-    }
-
-    anchors.push({
-      start: match.index,
-      end: anchorPattern.lastIndex,
-      href,
-      innerHtml: match[2],
-      anchorText: stripTagsToText(match[2]),
-    });
-  }
-
-  return anchors;
-};
-
 const isPepperHost = (urlString) => {
   try {
     const { hostname } = new URL(urlString);
@@ -220,131 +143,6 @@ export const unwrapRedirectUrl = (location, baseUrl) => {
 };
 
 const shouldSkipVisitResolution = (anchorText) => RAW_URL_PATTERN.test(anchorText) && !hasAppLink(anchorText);
-
-const joinCleanParts = (parts) =>
-  parts
-    .map((part) => part.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join(' ');
-
-const getSameLineContext = (tokenizedText, tokenIndex) => {
-  const token = `${LINK_PLACEHOLDER_PREFIX}${tokenIndex}${LINK_PLACEHOLDER_SUFFIX}`;
-  const index = tokenizedText.indexOf(token);
-  if (index === -1) return { before: '', after: '' };
-
-  const lineStart = tokenizedText.lastIndexOf('\n', index);
-  const lineEnd = tokenizedText.indexOf('\n', index + token.length);
-  const line = tokenizedText.slice(lineStart + 1, lineEnd === -1 ? tokenizedText.length : lineEnd);
-  const rawBefore = tokenizedText.slice(lineStart + 1, index);
-  const rawAfter = tokenizedText.slice(index + token.length, lineEnd === -1 ? tokenizedText.length : lineEnd);
-
-  const prevPlaceholderEnd = rawBefore.lastIndexOf(LINK_PLACEHOLDER_SUFFIX);
-  const hasPrevLinkOnLine = prevPlaceholderEnd !== -1;
-  let before = (hasPrevLinkOnLine ? rawBefore.slice(prevPlaceholderEnd + 1) : rawBefore).trim();
-
-  const nextPlaceholderStart = rawAfter.indexOf(LINK_PLACEHOLDER_PREFIX);
-  const hasNextLinkOnLine = nextPlaceholderStart !== -1;
-  let after = (hasNextLinkOnLine ? rawAfter.slice(0, nextPlaceholderStart) : rawAfter).trim();
-
-  if (hasPrevLinkOnLine || hasNextLinkOnLine) {
-    const trimmedLine = line.trim();
-    const lineSide =
-      trimmedLine.startsWith(LINK_PLACEHOLDER_PREFIX) && !trimmedLine.endsWith(LINK_PLACEHOLDER_SUFFIX)
-        ? 'after'
-        : 'before';
-    if (hasNextLinkOnLine && lineSide === 'before') after = '';
-    if (hasPrevLinkOnLine && lineSide === 'after') before = '';
-  }
-
-  return { before, after };
-};
-
-const stripSameLineSuffix = (segment, consumedPrefix) => {
-  if (!consumedPrefix || !segment.startsWith(consumedPrefix)) return segment;
-  return segment.slice(consumedPrefix.length).trim();
-};
-
-const stripSameLinePrefix = (segment, consumedSuffix) => {
-  if (!consumedSuffix || !segment.endsWith(consumedSuffix)) return segment;
-  return segment.slice(0, segment.length - consumedSuffix.length).trim();
-};
-
-const pairLinksWithContext = (contentHtml, allAnchors, resolutions) => {
-  const candidates = [];
-  let tokenizedHtml = '';
-  let cursor = 0;
-
-  for (const anchor of allAnchors) {
-    tokenizedHtml += contentHtml.slice(cursor, anchor.start);
-    const resolution = resolutions.get(anchor);
-
-    if (resolution && resolution.status !== 'skip') {
-      const linkIndex = candidates.length;
-      candidates.push({
-        link: resolution.link,
-        anchorText: anchor.anchorText,
-      });
-      tokenizedHtml += `${LINK_PLACEHOLDER_PREFIX}${linkIndex}${LINK_PLACEHOLDER_SUFFIX}`;
-    } else if (!RAW_URL_PATTERN.test(anchor.anchorText)) {
-      tokenizedHtml += anchor.innerHtml;
-    }
-
-    cursor = anchor.end;
-  }
-
-  tokenizedHtml += contentHtml.slice(cursor);
-  if (candidates.length === 0) return [];
-
-  const tokenizedText = htmlToLines(tokenizedHtml);
-  const segments = tokenizedText.split(/\u0000LINK_\d+\u0000/).map((segment) => segment.replace(/\s+/g, ' ').trim());
-
-  if (candidates.length === 1) {
-    const entry = candidates[0];
-    if (!entry.link) return [];
-    const anchorLabel = RAW_URL_PATTERN.test(entry.anchorText) ? '' : entry.anchorText;
-    const text = joinCleanParts([segments[0] ?? '', anchorLabel, segments[1] ?? '']);
-    return [{ link: entry.link, text }];
-  }
-
-  const defaultSide = !segments[0] && Boolean(segments[candidates.length]) ? 'after' : 'before';
-  const sameLines = candidates.map((_, index) => getSameLineContext(tokenizedText, index));
-
-  const results = [];
-  for (let i = 0; i < candidates.length; i++) {
-    const entry = candidates[i];
-    if (!entry.link) continue;
-
-    const anchorLabel = RAW_URL_PATTERN.test(entry.anchorText) ? '' : entry.anchorText;
-    const sameLine = sameLines[i];
-
-    if (sameLine.before || sameLine.after) {
-      results.push({
-        link: entry.link,
-        text: joinCleanParts([sameLine.before, anchorLabel, sameLine.after]),
-      });
-      continue;
-    }
-
-    const prevAfter = i > 0 ? sameLines[i - 1].after : '';
-    const nextBefore = i + 1 < candidates.length ? sameLines[i + 1].before : '';
-    const before = stripSameLineSuffix(segments[i] ?? '', prevAfter);
-    const after = stripSameLinePrefix(segments[i + 1] ?? '', nextBefore);
-
-    let side;
-    if (Boolean(before) !== Boolean(after)) {
-      side = after ? 'after' : 'before';
-    } else {
-      side = defaultSide;
-    }
-
-    const adjacentText = side === 'after' ? after : before;
-    const text =
-      side === 'after' ? joinCleanParts([anchorLabel, adjacentText]) : joinCleanParts([adjacentText, anchorLabel]);
-    results.push({ link: entry.link, text });
-  }
-
-  return results;
-};
 
 const comparePostsChronologically = (a, b) => {
   if (a.commentId !== b.commentId) return a.commentId - b.commentId;
