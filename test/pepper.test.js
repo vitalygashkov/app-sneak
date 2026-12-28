@@ -5,7 +5,7 @@ import {
   parseComments,
   unwrapRedirectUrl,
 } from '../src/sources/pepper.js';
-import { adaptPepperPost } from '../src/apps/pepper.js';
+import { adaptAppPost } from '../src/app-post.js';
 import { Feed } from '../src/feed.js';
 import { Source } from '../src/source.js';
 
@@ -205,7 +205,7 @@ describe('PepperSource.fetchPosts', () => {
       return makeResponse({ status: 404 });
     });
 
-    const source = new PepperSource(DISCUSSION_URL, { fetch: mockFetch }).with(adaptPepperPost);
+    const source = new PepperSource(DISCUSSION_URL, { fetch: mockFetch }).with(adaptAppPost);
     const posts = await source.fetchPosts();
 
     expect(posts.map((p) => ({ title: p.title, link: p.link }))).toEqual([
@@ -302,7 +302,7 @@ describe('PepperSource.fetchPosts', () => {
       return makeResponse({ status: 404 });
     });
 
-    const source = new PepperSource(DISCUSSION_URL, { fetch: mockFetch }).with(adaptPepperPost);
+    const source = new PepperSource(DISCUSSION_URL, { fetch: mockFetch }).with(adaptAppPost);
 
     // Fetch 1 (seed): oldVisit fails 429, seededMaxCommentId becomes 50
     expect(await source.fetchPosts()).toEqual([]);
@@ -360,7 +360,7 @@ describe('PepperSource.fetchPosts', () => {
       return makeResponse({ status: 404 });
     });
 
-    const source = new PepperSource(DISCUSSION_URL, { fetch: mockFetch }).with(adaptPepperPost);
+    const source = new PepperSource(DISCUSSION_URL, { fetch: mockFetch }).with(adaptAppPost);
     await source.fetchPosts();
 
     const first = await source.fetchPosts();
@@ -387,7 +387,7 @@ describe('PepperSource.fetchPosts', () => {
     );
 
     const mockFetch = vi.fn(async () => makeResponse({ status: 200, body: pageHtml }));
-    const source = new PepperSource(DISCUSSION_URL, { fetch: mockFetch }).with(adaptPepperPost);
+    const source = new PepperSource(DISCUSSION_URL, { fetch: mockFetch }).with(adaptAppPost);
     const posts = await source.fetchPosts();
 
     expect(posts).toHaveLength(1);
@@ -397,7 +397,7 @@ describe('PepperSource.fetchPosts', () => {
       'Неизвестный &amp;#65; &amp;#9999999999; link\nhttps://apps.apple.com/ru/app/demo/id999?l=ru&amp;mt=8',
     );
 
-    const longPost = adaptPepperPost({
+    const longPost = adaptAppPost({
       author: 'u1',
       description: `${'<'.repeat(5000)} текст`,
       link: `https://apps.apple.com/ru/app/demo/id999?${'a=1&'.repeat(1200)}`,
@@ -408,7 +408,7 @@ describe('PepperSource.fetchPosts', () => {
     expect(longPost?.description.endsWith('https://apps.apple.com/ru/app/demo/id999')).toBe(true);
 
     const titledNearLimitLink = `https://apps.apple.com/ru/app/demo/id999?q=${'x'.repeat(4045)}`;
-    const titledLongPost = adaptPepperPost({
+    const titledLongPost = adaptAppPost({
       author: 'u1',
       description: 'Газпромбанк Инвестиции',
       link: titledNearLimitLink,
@@ -418,7 +418,7 @@ describe('PepperSource.fetchPosts', () => {
     expect(titledLongPost?.link).toBe('https://apps.apple.com/ru/app/demo/id999');
     expect(`<b>${titledLongPost?.title}</b>\n${titledLongPost?.link}`.length).toBeLessThanOrEqual(4096);
 
-    const uncompactablePost = adaptPepperPost({
+    const uncompactablePost = adaptAppPost({
       author: 'u1',
       description: 'Газпромбанк Инвестиции',
       link: `https://apps.apple.com/app/id${'9'.repeat(4080)}`,
@@ -433,7 +433,7 @@ describe('PepperSource.fetchPosts', () => {
     const captchaFetch = vi.fn(async () =>
       makeResponse({ status: 200, body: '<html><body><div class="cf-challenge">captcha</div></body></html>' }),
     );
-    const captchaSource = new PepperSource(DISCUSSION_URL, { fetch: captchaFetch }).with(adaptPepperPost);
+    const captchaSource = new PepperSource(DISCUSSION_URL, { fetch: captchaFetch }).with(adaptAppPost);
     await expect(captchaSource.fetchPosts()).rejects.toThrow(/Captcha detected/);
 
     const initialHtml = buildPageHtml(
@@ -487,7 +487,7 @@ describe('PepperSource.fetchPosts', () => {
       }
     }
 
-    const pepper = new PepperSource(DISCUSSION_URL, { fetch: recoveringFetch }).with(adaptPepperPost);
+    const pepper = new PepperSource(DISCUSSION_URL, { fetch: recoveringFetch }).with(adaptAppPost);
     const other = new StubOtherSource();
     const feed = new Feed([pepper, other]);
     const emitted = [];
