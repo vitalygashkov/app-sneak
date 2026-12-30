@@ -8,7 +8,8 @@
     "dev": "node --env-file-if-exists=.env.local app-sneak.js",
     "start": "node --env-file-if-exists=.env.local app-sneak.js",
     "test": "vitest run",
-    "deploy": "flyctl deploy"
+    "service:install": "node service.js install",
+    "service:uninstall": "node service.js uninstall"
   },
   "repository": {
     "type": "git",
@@ -40,7 +41,6 @@
     "impit": "^0.13.0"
   },
   "devDependencies": {
-    "@flydotio/dockerfile": "^0.7.10",
     "@types/node": "^25.6.0",
     "vitest": "^4.1.4"
   }

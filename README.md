@@ -21,3 +21,14 @@ The channel must be **public**: before each refresh the bot reads its `t.me/s/<c
 Set environment variables on your server ([example for Dokploy](https://docs.dokploy.com/docs/core/variables)) where the bot will be running.
 
 - Run the bot: `npm start`
+
+### Run in the background
+
+On Linux (systemd) and macOS, the bot can run without an open terminal, restart after crashes and start with the system. It needs a filled in `.env.local`.
+
+- Stop the bot if it already runs in a terminal: two copies conflict with each other
+- Install and start: `npm run service:install`
+- Apply updates after `git pull`: run `npm run service:install` again
+- Stop and remove: `npm run service:uninstall`
+
+Logs: `journalctl --user -u app-sneak -f` on Linux, `~/Library/Logs/app-sneak.log` on macOS. On macOS the bot starts when you log in.
