@@ -33,3 +33,25 @@ On Linux (systemd) and macOS, the bot can run without an open terminal, restart 
 - Stop and remove: `npm run service:uninstall`
 
 Logs: `journalctl --user -u app-sneak -f` on Linux, `~/Library/Logs/app-sneak.log` on macOS. On macOS the bot starts when you log in.
+
+### Deploy on push
+
+GitHub Actions can update the bot on your own Linux server (with systemd) after every push to `main` that passes checks. It connects over SSH and runs [`deploy.sh`](deploy.sh). To undo a bad deploy, revert the commit.
+
+1. On the server, log in as the user that will run the bot, preferably one without root access. Clone your repository and [run the bot in the background](#run-in-the-background).
+2. On your computer, create a key for GitHub: `ssh-keygen -t ed25519 -N "" -f deploy-key`
+3. On the server, add the contents of `deploy-key.pub` to that user's `~/.ssh/authorized_keys` with the prefix below, so the key can only run the deploy script. The path is relative to the home directory:
+
+   ```
+   restrict,command="app-sneak/deploy.sh" ssh-ed25519 AAAA...
+   ```
+
+4. In your local clone, add the secrets to your GitHub repository, then delete both `deploy-key` files:
+
+   ```sh
+   gh secret set DEPLOY_SSH_KEY < deploy-key
+   gh secret set DEPLOY_HOST --body "ssh://user@server:22"
+   ssh-keyscan -p 22 -t ed25519 server | gh secret set DEPLOY_KNOWN_HOSTS
+   ```
+
+Without these secrets the deploy is skipped. If it fails with `npm: command not found`, Node is only on the `PATH` of interactive shells, which is common with nvm: `ssh user@server npm --version` must work.
