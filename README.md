@@ -23,6 +23,8 @@ Set environment variables on your server ([example for Dokploy](https://docs.dok
 
 - Run the bot: `npm start`
 
+Every push to `main` that passes checks is deployed to the server by [GitHub Actions](.github/workflows/check.yml). To undo a bad deploy, revert the commit.
+
 ### Run in the background
 
 On Linux (systemd) and macOS, the bot can run without an open terminal, restart after crashes and start with the system. It needs a filled in `.env.local`.
