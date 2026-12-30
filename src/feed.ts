@@ -12,8 +12,7 @@ const getThrottlingDelay = () => (1 + Math.random()) * Number(process.env.THROTT
 // Apps missing from the channel are published only if they are newer than this, so old source history never floods it
 const MAX_POST_AGE_DAYS = 14;
 
-const isRecent = ({ publishedAt }: AppPost) =>
-  publishedAt !== null && Date.now() - publishedAt.getTime() < MAX_POST_AGE_DAYS * 24 * 60 * 60 * 1000;
+const isRecent = (date: Date) => Date.now() - date.getTime() < MAX_POST_AGE_DAYS * 24 * 60 * 60 * 1000;
 
 const log = (message: string) => console.log(`[${dateNow()}] ${message}`);
 const logError = (message: string, error: unknown) => console.error(`[${dateNow()}] ${message}`, error);
@@ -62,7 +61,7 @@ export class Feed {
   }
 
   async publishNew(posts: AppPost[]) {
-    const stats = { published: 0, failed: 0, alreadyPosted: 0, tooOld: 0 };
+    const stats = { published: 0, failed: 0, alreadyPosted: 0, tooOld: 0, undated: 0 };
     const oldestFirst = posts.toSorted((a, b) => Number(a.publishedAt) - Number(b.publishedAt));
 
     for (const post of oldestFirst) {
@@ -72,7 +71,13 @@ export class Feed {
         stats.alreadyPosted++;
         continue;
       }
-      if (!isRecent(post)) {
+      // It could be of any age, so it's only logged: publishing might flood the channel with old apps
+      if (!post.publishedAt) {
+        stats.undated++;
+        log(`Skipped a post without a readable date [${post.author}] ${post.title}: ${post.link}`);
+        continue;
+      }
+      if (!isRecent(post.publishedAt)) {
         stats.tooOld++;
         continue;
       }
@@ -92,7 +97,7 @@ export class Feed {
 
     log(
       `${posts.length} posts: ${stats.published} published, ${stats.failed} failed, ` +
-        `${stats.alreadyPosted} already in channel, ${stats.tooOld} older than ${MAX_POST_AGE_DAYS} days`,
+        `${stats.alreadyPosted} already in channel, ${stats.tooOld} older than ${MAX_POST_AGE_DAYS} days, ${stats.undated} without a date`,
     );
   }
 

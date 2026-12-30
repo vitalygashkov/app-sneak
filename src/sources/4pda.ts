@@ -14,6 +14,11 @@ const tryParseXml = (xmlString: string) => {
   }
 };
 
+const parseDate = (text: string | null | undefined) => {
+  const date = new Date(text ?? '');
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
 /** Emits one post per app link: a forum post listing several apps becomes several feed posts. */
 export class _4pdaSource extends Source {
   fetch: Fetch;
@@ -38,7 +43,7 @@ export class _4pdaSource extends Source {
       const description = item.getElementsByTagName('description')[0]?.textContent;
       const pubDate = item.getElementsByTagName('pubDate')[0]?.textContent;
       const link = item.getElementsByTagName('link')[0]?.textContent ?? undefined;
-      const publishedAt = pubDate ? new Date(pubDate) : null;
+      const publishedAt = parseDate(pubDate);
       for (const entry of extractAppEntries(description ?? '', link)) {
         const post: AppPost = { author: title, description: entry.text, link: entry.link, publishedAt };
         const transformed = this.adapter(post);

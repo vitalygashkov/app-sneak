@@ -4,7 +4,7 @@ export interface AppPost {
   title?: string;
   description: string;
   link: string;
-  /** null when the source has no readable date, such posts are never published */
+  /** null when the source has no readable date, such posts are logged but never published */
   publishedAt: Date | null;
 }
 
