@@ -1,5 +1,5 @@
 import { fetch as defaultFetch } from '../http.js';
-import { getAppId, hasAppLink, isAppLink } from '../app-link.js';
+import { hasAppLink, isAppLink } from '../app-link.js';
 import { RAW_URL_PATTERN, extractAnchors, pairLinksWithContext, stripTagsToText } from '../link-context.js';
 import { Source } from '../source.js';
 
@@ -288,7 +288,6 @@ export class PepperSource extends Source {
     rawPosts.sort(comparePostsChronologically);
 
     const posts = [];
-    const seenIds = new Set();
 
     for (const rawPost of rawPosts) {
       const post = {
@@ -301,9 +300,6 @@ export class PepperSource extends Source {
       const transformed = this.adapter(post, index, posts);
       if (!transformed || !transformed.link) continue;
 
-      const dedupeKey = getAppId(transformed.link) ?? transformed.link;
-      if (seenIds.has(dedupeKey)) continue;
-      seenIds.add(dedupeKey);
       posts.push(transformed);
     }
 
