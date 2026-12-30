@@ -34,11 +34,18 @@ it('publishes recent apps missing from the channel once, oldest first, right aft
   expect(publish.mock.calls.map(([p]) => p.title)).toEqual(['App 3', 'App 1']);
 });
 
-it('retries an app that failed to send', async () => {
+it('retries an app that failed to send only after reading the channel again', async () => {
   const publish = vi.fn().mockRejectedValueOnce(new Error('network'));
-  const feed = new Feed([source(post(1, 0))], { fetchPostedIds: async () => new Set(), publish });
+  const fetchPostedIds = vi.fn(async () => new Set());
+  const feed = new Feed([source(post(1, 0), post(1, 1))], { fetchPostedIds, publish });
 
   await feed.refresh();
+  expect(publish).toHaveBeenCalledTimes(1);
+
+  fetchPostedIds.mockRejectedValueOnce(new Error('unreachable'));
+  await feed.refresh();
+  expect(publish).toHaveBeenCalledTimes(1);
+
   await feed.refresh();
   await feed.refresh();
 

@@ -26,12 +26,19 @@ export class Feed {
     this.fetchPostedIds = fetchPostedIds;
     this.publish = publish;
     this.postedIds = null;
+    this.failedIds = new Set();
   }
 
   /** Returns false while the channel has never been read: publishing blindly could post duplicates. */
   async syncPostedIds() {
+    const failedBeforeRead = [...this.failedIds];
     try {
       const ids = await this.fetchPostedIds();
+      // A failed send may still have reached the channel, so it's retried only now that `ids` can tell
+      for (const id of failedBeforeRead) {
+        this.failedIds.delete(id);
+        this.postedIds.delete(id);
+      }
       // Keep IDs published by this process, the channel page may lag behind
       this.postedIds = new Set([...(this.postedIds ?? []), ...ids]);
       log(`Found ${ids.size} apps in the channel`);
@@ -63,7 +70,7 @@ export class Feed {
         stats.published++;
         log(`Published [${post.author}] ${post.title}: ${post.link}`);
       } catch (error) {
-        this.postedIds.delete(id);
+        this.failedIds.add(id);
         stats.failed++;
         logError(`Failed to publish ${post.link}, will retry on next refresh:`, error);
       }
