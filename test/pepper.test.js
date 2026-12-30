@@ -6,8 +6,6 @@ import {
   unwrapRedirectUrl,
 } from '../src/sources/pepper.js';
 import { adaptAppPost } from '../src/app-post.js';
-import { Feed } from '../src/feed.js';
-import { Source } from '../src/source.js';
 
 const DISCUSSION_URL =
   'https://www.pepper.ru/discussions/spisok-vsex-klonov-prilozenii-dostupnyx-v-app-store-357097';
@@ -209,20 +207,20 @@ describe('PepperSource.fetchPosts', () => {
     const posts = await source.fetchPosts();
 
     expect(posts.map((p) => ({ title: p.title, link: p.link }))).toEqual([
-      { title: 'СберБизнес', link: 'https://apps.apple.com/ru/app/ai-dente/id6762000017' },
-      { title: 'Сургутнефтегазбанк', link: 'https://apps.apple.com/ru/app/chernika/id6700000001' },
-      { title: 'ВТБ Инвестиции', link: 'https://apps.apple.com/ru/app/getquot/id6700000002' },
-      { title: 'Т-Банк', link: 'https://apps.apple.com/ru/app/spotluma/id6755181069' },
-      { title: 'Yota', link: 'https://apps.apple.com/ru/app/atoy/id6450411829' },
-      { title: 'Тройка', link: 'https://apps.apple.com/ru/app/strelka/id6804635291' },
-      { title: 'VK', link: 'https://apps.apple.com/ru/app/vk/id6812868768' },
-      { title: 'Сбер', link: 'https://apps.apple.com/ru/app/sber/id6800000012' },
-      { title: 'ВТБ', link: 'https://apps.apple.com/ru/app/vtb/id6800000013' },
-      { title: 'ВТБ', link: 'https://apps.apple.com/ru/app/vtb-inline/id6800000014' },
-      { title: 'Сбер', link: 'https://apps.apple.com/ru/app/sber-inline/id6800000015' },
-      { title: 'Сбер', link: 'https://apps.apple.com/ru/app/sber-after/id6800000016' },
-      { title: 'ВТБ', link: 'https://apps.apple.com/ru/app/vtb-after/id6800000017' },
-      { title: 'Альфа-Банк', link: 'https://apps.apple.com/ru/app/life/id6755696667' },
+      { title: 'СберБизнес', link: 'https://apps.apple.com/app/id6762000017' },
+      { title: 'Сургутнефтегазбанк', link: 'https://apps.apple.com/app/id6700000001' },
+      { title: 'ВТБ Инвестиции', link: 'https://apps.apple.com/app/id6700000002' },
+      { title: 'Т-Банк', link: 'https://apps.apple.com/app/id6755181069' },
+      { title: 'Yota', link: 'https://apps.apple.com/app/id6450411829' },
+      { title: 'Тройка', link: 'https://apps.apple.com/app/id6804635291' },
+      { title: 'VK', link: 'https://apps.apple.com/app/id6812868768' },
+      { title: 'Сбер', link: 'https://apps.apple.com/app/id6800000012' },
+      { title: 'ВТБ', link: 'https://apps.apple.com/app/id6800000013' },
+      { title: 'ВТБ', link: 'https://apps.apple.com/app/id6800000014' },
+      { title: 'Сбер', link: 'https://apps.apple.com/app/id6800000015' },
+      { title: 'Сбер', link: 'https://apps.apple.com/app/id6800000016' },
+      { title: 'ВТБ', link: 'https://apps.apple.com/app/id6800000017' },
+      { title: 'Альфа-Банк', link: 'https://apps.apple.com/app/id6755696667' },
       { title: 'Т-Бизнес', link: 'https://apps.apple.com/app/id6838293256' },
     ]);
 
@@ -232,23 +230,13 @@ describe('PepperSource.fetchPosts', () => {
     );
 
     const callsAfterFirstFetch = mockFetch.mock.calls.length;
-    expect(await source.fetchPosts()).toEqual([]);
+    expect(await source.fetchPosts()).toEqual(posts);
     expect(mockFetch.mock.calls.length - callsAfterFirstFetch).toBe(1);
   });
 
-  it('retries post-startup /visit/ 403 and wrapped Pepper challenge redirects, and ignores late startup links', async () => {
-    const oldVisit = 'https://www.pepper.ru/visit/discussion-comments-4/50/0';
+  it('retries links whose /visit/ returned 403 or a wrapped Pepper challenge redirect', async () => {
     const visit403 = 'https://www.pepper.ru/visit/discussion-comments-4/100/1';
     const visitChallenge = 'https://www.pepper.ru/visit/discussion-comments-4/101/2';
-
-    const seedHtml = buildPageHtml(
-      buildCommentHtml({
-        id: 50,
-        author: 'old_user',
-        timestamp: '10 December 2026, 10:00:00',
-        bodyHtml: `<p>Альфа банк <a href="${oldVisit}">https://apps.apple.com/ru/a...</a></p>`,
-      }),
-    );
 
     const nextHtml = buildPageHtml(
       [
@@ -264,12 +252,6 @@ describe('PepperSource.fetchPosts', () => {
           timestamp: '15 December 2026, 11:00:00',
           bodyHtml: `<p>Сбер <a href="${visit403}">https://apps.apple.com/ru/a...</a></p>`,
         }),
-        buildCommentHtml({
-          id: 50,
-          author: 'old_user',
-          timestamp: '10 December 2026, 10:00:00',
-          bodyHtml: `<p>Альфа банк <a href="${oldVisit}">https://apps.apple.com/ru/a...</a></p>`,
-        }),
       ].join('\n'),
     );
 
@@ -277,17 +259,12 @@ describe('PepperSource.fetchPosts', () => {
     const mockFetch = vi.fn(async (url) => {
       if (url.startsWith(DISCUSSION_URL)) {
         attempt++;
-        return makeResponse({ status: 200, body: attempt === 1 ? seedHtml : nextHtml });
+        return makeResponse({ status: 200, body: nextHtml });
       }
-      if (url === oldVisit) {
-        return attempt === 1
-          ? makeResponse({ status: 429 })
-          : makeResponse({ status: 302, headers: { location: 'https://apps.apple.com/ru/app/alfa/id50' } });
-      }
-      if (attempt === 2 && url === visit403) {
+      if (attempt === 1 && url === visit403) {
         return makeResponse({ status: 403 });
       }
-      if (attempt === 2 && url === visitChallenge) {
+      if (attempt === 1 && url === visitChallenge) {
         return makeResponse({
           status: 302,
           headers: { location: '/showcaptcha?url=https%3A%2F%2Fapps.apple.com%2Fru%2Fapp%2Fvtb%2Fid222' },
@@ -304,31 +281,18 @@ describe('PepperSource.fetchPosts', () => {
 
     const source = new PepperSource(DISCUSSION_URL, { fetch: mockFetch }).with(adaptAppPost);
 
-    // Fetch 1 (seed): oldVisit fails 429, seededMaxCommentId becomes 50
     expect(await source.fetchPosts()).toEqual([]);
 
-    // Fetch 2: old comment 50 is skipped even though oldVisit would now succeed; new comments 100 & 101 fail transiently
-    expect(await source.fetchPosts()).toEqual([]);
-
-    // Fetch 3: new comments 100 & 101 retry and recover; old comment 50 still does not emit
     const recovered = await source.fetchPosts();
     expect(recovered.map((p) => ({ title: p.title, link: p.link }))).toEqual([
-      { title: 'Сбер', link: 'https://apps.apple.com/ru/app/sber/id111' },
-      { title: 'ВТБ', link: 'https://apps.apple.com/ru/app/vtb/id222' },
+      { title: 'Сбер', link: 'https://apps.apple.com/app/id111' },
+      { title: 'ВТБ', link: 'https://apps.apple.com/app/id222' },
     ]);
   });
 
   it('preserves context boundaries on partial multi-link resolution', async () => {
     const sberVisit = 'https://www.pepper.ru/visit/discussion-comments-4/200/1';
     const vtbVisit = 'https://www.pepper.ru/visit/discussion-comments-4/200/2';
-    const seedHtml = buildPageHtml(
-      buildCommentHtml({
-        id: 100,
-        author: 'seed',
-        timestamp: '14 December 2026, 12:00:00',
-        bodyHtml: '<p>Т-Банк <a href="https://apps.apple.com/ru/app/seed/id100">link</a></p>',
-      }),
-    );
     const partialHtml = buildPageHtml(
       buildCommentHtml({
         id: 200,
@@ -347,10 +311,10 @@ describe('PepperSource.fetchPosts', () => {
     const mockFetch = vi.fn(async (url) => {
       if (url.startsWith(DISCUSSION_URL)) {
         attempt++;
-        return makeResponse({ status: 200, body: attempt === 1 ? seedHtml : partialHtml });
+        return makeResponse({ status: 200, body: partialHtml });
       }
       if (url === sberVisit) {
-        return attempt === 2
+        return attempt === 1
           ? makeResponse({ status: 503 })
           : makeResponse({ status: 302, headers: { location: 'https://apps.apple.com/ru/app/sber/id111' } });
       }
@@ -361,21 +325,19 @@ describe('PepperSource.fetchPosts', () => {
     });
 
     const source = new PepperSource(DISCUSSION_URL, { fetch: mockFetch }).with(adaptAppPost);
-    await source.fetchPosts();
-
     const first = await source.fetchPosts();
     expect(first.map((p) => ({ title: p.title, link: p.link }))).toEqual([
-      { title: 'ВТБ', link: 'https://apps.apple.com/ru/app/vtb/id222' },
+      { title: 'ВТБ', link: 'https://apps.apple.com/app/id222' },
     ]);
 
     const second = await source.fetchPosts();
     expect(second.map((p) => ({ title: p.title, link: p.link }))).toEqual([
-      { title: 'Сбер', link: 'https://apps.apple.com/ru/app/sber/id111' },
-      { title: 'ВТБ', link: 'https://apps.apple.com/ru/app/vtb/id222' },
+      { title: 'Сбер', link: 'https://apps.apple.com/app/id111' },
+      { title: 'ВТБ', link: 'https://apps.apple.com/app/id222' },
     ]);
   });
 
-  it('handles out-of-range HTML entities, does not double-decode, and caps oversized fallbacks and links', async () => {
+  it('handles out-of-range HTML entities, does not double-decode, and caps oversized fallbacks', async () => {
     const pageHtml = buildPageHtml(
       buildCommentHtml({
         id: 300,
@@ -392,126 +354,29 @@ describe('PepperSource.fetchPosts', () => {
 
     expect(posts).toHaveLength(1);
     expect(posts[0].title).toBe('');
-    expect(posts[0].link).toBe('https://apps.apple.com/ru/app/demo/id999?l=ru&mt=8');
+    expect(posts[0].link).toBe('https://apps.apple.com/app/id999');
     expect(posts[0].description).toBe(
-      'Неизвестный &amp;#65; &amp;#9999999999; link\nhttps://apps.apple.com/ru/app/demo/id999?l=ru&amp;mt=8',
+      'Неизвестный &amp;#65; &amp;#9999999999; link\nhttps://apps.apple.com/app/id999',
     );
 
     const longPost = adaptAppPost({
       author: 'u1',
       description: `${'<'.repeat(5000)} текст`,
-      link: `https://apps.apple.com/ru/app/demo/id999?${'a=1&'.repeat(1200)}`,
+      link: 'https://apps.apple.com/ru/app/demo/id999',
       publishedAt: new Date('2026-12-16T10:00:00Z'),
     });
-    expect(longPost?.link).toBe('https://apps.apple.com/ru/app/demo/id999');
     expect(longPost?.description.length).toBeLessThanOrEqual(4096);
-    expect(longPost?.description.endsWith('https://apps.apple.com/ru/app/demo/id999')).toBe(true);
-
-    const titledNearLimitLink = `https://apps.apple.com/ru/app/demo/id999?q=${'x'.repeat(4045)}`;
-    const titledLongPost = adaptAppPost({
-      author: 'u1',
-      description: 'Газпромбанк Инвестиции',
-      link: titledNearLimitLink,
-      publishedAt: new Date('2026-12-16T10:00:00Z'),
-    });
-    expect(titledLongPost?.title).toBe('Газпромбанк Инвестиции');
-    expect(titledLongPost?.link).toBe('https://apps.apple.com/ru/app/demo/id999');
-    expect(`<b>${titledLongPost?.title}</b>\n${titledLongPost?.link}`.length).toBeLessThanOrEqual(4096);
-
-    const uncompactablePost = adaptAppPost({
-      author: 'u1',
-      description: 'Газпромбанк Инвестиции',
-      link: `https://apps.apple.com/app/id${'9'.repeat(4080)}`,
-      publishedAt: new Date('2026-12-16T10:00:00Z'),
-    });
-    expect(uncompactablePost).toBeNull();
+    expect(longPost?.description.endsWith('https://apps.apple.com/app/id999')).toBe(true);
   });
 
-  it('throws on captcha and HTTP errors so Feed can isolate failures and seed silently on recovery', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
+  it('throws on captcha and HTTP errors so Feed can isolate failures', async () => {
     const captchaFetch = vi.fn(async () =>
       makeResponse({ status: 200, body: '<html><body><div class="cf-challenge">captcha</div></body></html>' }),
     );
     const captchaSource = new PepperSource(DISCUSSION_URL, { fetch: captchaFetch }).with(adaptAppPost);
     await expect(captchaSource.fetchPosts()).rejects.toThrow(/Captcha detected/);
 
-    const initialHtml = buildPageHtml(
-      buildCommentHtml({
-        id: 1,
-        author: 'u1',
-        timestamp: '14 December 2026, 10:00:00',
-        bodyHtml: '<p>Т банк <a href="https://apps.apple.com/ru/app/a/id111">link</a></p>',
-      }),
-    );
-    const updatedHtml = buildPageHtml(
-      [
-        buildCommentHtml({
-          id: 2,
-          author: 'u2',
-          timestamp: '15 December 2026, 10:00:00',
-          bodyHtml: '<p>Т бизнес <a href="https://apps.apple.com/ru/app/b/id222">link</a></p>',
-        }),
-        buildCommentHtml({
-          id: 1,
-          author: 'u1',
-          timestamp: '14 December 2026, 10:00:00',
-          bodyHtml: '<p>Т банк <a href="https://apps.apple.com/ru/app/a/id111">link</a></p>',
-        }),
-      ].join('\n'),
-    );
-
-    let pepperAttempt = 0;
-    const recoveringFetch = vi.fn(async () => {
-      pepperAttempt++;
-      if (pepperAttempt === 1) return makeResponse({ status: 503, body: 'Unavailable' });
-      return makeResponse({ status: 200, body: pepperAttempt === 2 ? initialHtml : updatedHtml });
-    });
-
-    class StubOtherSource extends Source {
-      constructor() {
-        super('https://4pda.example/rss');
-        this.calls = 0;
-      }
-      async fetchPosts() {
-        this.calls++;
-        return [
-          {
-            author: '4pda',
-            title: 'Сбер',
-            description: 'Сбер',
-            link: 'https://apps.apple.com/ru/app/sber/id333',
-            publishedAt: new Date('2026-12-14T08:00:00Z'),
-          },
-        ];
-      }
-    }
-
-    const pepper = new PepperSource(DISCUSSION_URL, { fetch: recoveringFetch }).with(adaptAppPost);
-    const other = new StubOtherSource();
-    const feed = new Feed([pepper, other]);
-    const emitted = [];
-    feed.on('update', (post) => emitted.push(post));
-
-    const prevThrottle = process.env.THROTTLING_MINUTES;
-    process.env.THROTTLING_MINUTES = '0';
-    try {
-      await feed.refresh({ skipEmit: true });
-      expect(other.calls).toBe(1);
-      expect(emitted).toHaveLength(0);
-
-      await feed.refresh();
-      expect(other.calls).toBe(2);
-      expect(emitted).toHaveLength(0);
-
-      await feed.refresh();
-      expect(emitted).toHaveLength(1);
-      expect(emitted[0].title).toBe('Т-Бизнес');
-      expect(emitted[0].link).toBe('https://apps.apple.com/ru/app/b/id222');
-    } finally {
-      errorSpy.mockRestore();
-      if (prevThrottle === undefined) delete process.env.THROTTLING_MINUTES;
-      else process.env.THROTTLING_MINUTES = prevThrottle;
-    }
+    const unavailable = new PepperSource(DISCUSSION_URL, { fetch: async () => makeResponse({ status: 503 }) });
+    await expect(unavailable.fetchPosts()).rejects.toThrow(/HTTP 503/);
   });
 });

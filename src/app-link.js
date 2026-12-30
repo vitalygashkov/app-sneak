@@ -53,3 +53,11 @@ export const isAppLink = (link) => {
 
   return false;
 };
+
+/** Shortest link to the same app: no region, name or query. Expects a link accepted by `isAppLink`. */
+export const toShortLink = (link) => {
+  const id = getAppId(link);
+  return new URL(link).hostname === 'testflight.apple.com'
+    ? `https://testflight.apple.com/join/${id}`
+    : `https://apps.apple.com/app/id${id}`;
+};

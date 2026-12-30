@@ -1,4 +1,4 @@
-import { getAppId, isAppLink } from './app-link.js';
+import { isAppLink, toShortLink } from './app-link.js';
 import { parseAppName } from './app-name.js';
 import { escapeHtml } from './util.js';
 
@@ -9,27 +9,6 @@ const truncateText = (text, maxLength) => {
   if (text.length <= maxLength) return text;
   if (maxLength === 1) return '…';
   return `${text.slice(0, maxLength - 1).trimEnd()}…`;
-};
-
-const TITLE_HTML_OVERHEAD = '<b></b>\n'.length;
-
-const compactLink = (link, maxLength) => {
-  if (maxLength <= 0) return null;
-  if (escapeHtml(link).length <= maxLength) return link;
-  try {
-    const url = new URL(link);
-    url.search = '';
-    url.hash = '';
-    if (escapeHtml(url.href).length <= maxLength) return url.href;
-    const appId = getAppId(url.href);
-    if (url.hostname === 'apps.apple.com' && appId) {
-      const canonical = `https://apps.apple.com/app/id${appId}`;
-      if (escapeHtml(canonical).length <= maxLength) return canonical;
-    }
-  } catch {
-    // Reject uncompactable link
-  }
-  return null;
 };
 
 const formatFallbackDescription = (text, link) => {
@@ -58,11 +37,7 @@ export const adaptAppPost = (post) => {
   if (!isAppLink(post.link)) return null;
 
   const title = parseAppName(post.description) ?? post.title ?? '';
-  const maxLinkLength = title
-    ? MAX_TELEGRAM_MESSAGE_LENGTH - escapeHtml(title).length - TITLE_HTML_OVERHEAD
-    : MAX_TELEGRAM_MESSAGE_LENGTH;
-  const link = compactLink(post.link, maxLinkLength);
-  if (!link) return null;
+  const link = toShortLink(post.link);
   if (!title) {
     console.log(`Unrecognized app name: ${post.description} (${link})`);
   }

@@ -154,7 +154,6 @@ export class PepperSource extends Source {
     super(url);
     this.fetch = fetch;
     this.resolvedLinks = new Map();
-    this.seededMaxCommentId = null;
   }
 
   buildCommentsUrl() {
@@ -254,16 +253,8 @@ export class PepperSource extends Source {
     const pageUrl = this.buildCommentsUrl();
     const comments = await this.fetchPageComments(pageUrl);
     const rawPosts = [];
-    let maxCommentId = 0;
 
     for (const comment of comments) {
-      if (comment.id > maxCommentId) {
-        maxCommentId = comment.id;
-      }
-      if (this.seededMaxCommentId !== null && comment.id <= this.seededMaxCommentId) {
-        continue;
-      }
-
       const anchors = extractAnchors(comment.html, this.url);
       if (anchors.length === 0) continue;
 
@@ -292,10 +283,6 @@ export class PepperSource extends Source {
           publishedAt: comment.publishedAt,
         });
       }
-    }
-
-    if (this.seededMaxCommentId === null) {
-      this.seededMaxCommentId = maxCommentId;
     }
 
     rawPosts.sort(comparePostsChronologically);

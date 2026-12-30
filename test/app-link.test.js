@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getAppId, isAppLink } from '../src/app-link.js';
+import { getAppId, isAppLink, toShortLink } from '../src/app-link.js';
 
 describe('app-link', () => {
   it('extracts numeric ID from App Store URLs even when slug starts with id', () => {
@@ -11,6 +11,13 @@ describe('app-link', () => {
   it('extracts join code from TestFlight links', () => {
     expect(getAppId('https://testflight.apple.com/join/IviU4Oqh')).toBe('IviU4Oqh');
     expect(getAppId('https://testflight.apple.com/')).toBeUndefined();
+  });
+
+  it('shortens links to the bare app ID', () => {
+    expect(toShortLink('https://apps.apple.com/us/app/watchflow/id6836822446?l=ru')).toBe(
+      'https://apps.apple.com/app/id6836822446',
+    );
+    expect(toShortLink('https://testflight.apple.com/join/IviU4Oqh?x=1')).toBe('https://testflight.apple.com/join/IviU4Oqh');
   });
 
   it('validates real HTTP(S) app links and excludes non-app or TestFlight client URLs', () => {
