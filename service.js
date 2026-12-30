@@ -74,9 +74,17 @@ const launchd = () => {
   const file = join(homedir(), 'Library/LaunchAgents', `${label}.plist`);
   const logPath = join(homedir(), 'Library/Logs', `${label}.log`);
   const string = (value) => `<string>${value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</string>`;
+  const target = `${domain}/${label}`;
+  const isLoaded = () => tryRun('launchctl', 'print', target);
+  // bootout may return before the bot exits, and starting it again too early fails.
+  // `bootout --wait` would do this, but macOS 15 doesn't have it.
   const stop = () => {
-    const isLoaded = tryRun('launchctl', 'print', `${domain}/${label}`);
-    if (isLoaded) run('launchctl', 'bootout', '--wait', `${domain}/${label}`);
+    if (!isLoaded()) return;
+    tryRun('launchctl', 'bootout', target);
+    for (let attempt = 0; isLoaded(); attempt++) {
+      if (attempt === 20) throw new Error(`Could not stop the bot, try: launchctl bootout ${target}`);
+      run('sleep', '0.5');
+    }
   };
 
   return {
