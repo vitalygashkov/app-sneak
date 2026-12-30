@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAppName } from '../src/app-name.js';
+import { parseAppName } from '../src/app-name.ts';
 
 describe('parseAppName', () => {
   it('parses bank and non-bank app names from Pepper comment text', () => {

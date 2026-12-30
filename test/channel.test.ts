@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { fetchPostedAppIds } from '../src/channel.js';
+import { fetchPostedAppIds } from '../src/channel.ts';
 
-const message = (id, link) => `<div data-post="Chan/${id}"><a href="${link}">app</a></div>`;
-const pages = {
+const message = (id: number, link: string) => `<div data-post="Chan/${id}"><a href="${link}">app</a></div>`;
+const pages: Record<string, string> = {
   'https://t.me/s/Chan': `<a href="/s/Chan?before=20" data-before="20"></a>${message(20, 'https://apps.apple.com/ru/app/x/id111?l=ru&amp;mt=8')}`,
   'https://t.me/s/Chan?before=20': message(1, 'https://testflight.apple.com/join/AbC'),
 };
@@ -13,7 +13,7 @@ it('collects app IDs from every page of the channel', async () => {
 });
 
 it('throws instead of returning an incomplete list', async () => {
-  const brokenHistory = async (url) => new Response(pages[url], { status: url.includes('before') ? 500 : 200 });
+  const brokenHistory = async (url: string) => new Response(pages[url], { status: url.includes('before') ? 500 : 200 });
   await expect(fetchPostedAppIds('Chan', { fetch: brokenHistory })).rejects.toThrow(/HTTP 500/);
 
   const noMessages = async () => new Response('<html></html>');

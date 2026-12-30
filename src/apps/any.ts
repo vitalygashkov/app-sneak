@@ -1,5 +1,5 @@
-import { _4pdaSource } from '../sources/4pda.js';
-import { adaptAppPost } from '../app-post.js';
+import { _4pdaSource } from '../sources/4pda.ts';
+import { adaptAppPost } from '../app-post.ts';
 
 // https://4pda.to/forum/index.php?showtopic=1046078
 const url =

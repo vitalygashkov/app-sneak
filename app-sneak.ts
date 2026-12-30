@@ -1,13 +1,22 @@
-import { Bot, session } from 'grammy';
-import { fetchPostedAppIds } from './src/channel.js';
-import { Feed } from './src/feed.js';
-import { tbank4pda } from './src/apps/tbank.js';
-import { sber4pda } from './src/apps/sber.js';
-import { sanctioned4pda } from './src/apps/any.js';
-import { sanctionedPepper } from './src/apps/pepper.js';
-import { escapeHtml } from './src/util.js';
+import { Bot, session, type Context, type SessionFlavor } from 'grammy';
+import { fetchPostedAppIds } from './src/channel.ts';
+import { Feed } from './src/feed.ts';
+import { tbank4pda } from './src/apps/tbank.ts';
+import { sber4pda } from './src/apps/sber.ts';
+import { sanctioned4pda } from './src/apps/any.ts';
+import { sanctionedPepper } from './src/apps/pepper.ts';
+import type { AppPost } from './src/source.ts';
+import { escapeHtml } from './src/util.ts';
 
-const bot = new Bot(process.env.TG_BOT_TOKEN);
+const requireEnv = (name: string) => {
+  const value = process.env[name];
+  if (!value) throw new Error(`Environment variable ${name} is not set`);
+  return value;
+};
+
+const channelId = Number(requireEnv('TG_CHANNEL_ID'));
+
+const bot = new Bot<Context & SessionFlavor<object>>(requireEnv('TG_BOT_TOKEN'));
 bot.use(session({ initial: () => ({}) }));
 bot
   .start({
@@ -26,9 +35,7 @@ bot
     process.exit(1);
   });
 
-const channelId = Number(process.env.TG_CHANNEL_ID);
-
-const publish = async (post) => {
+const publish = async (post: AppPost) => {
   const text = post.title ? `<b>${escapeHtml(post.title)}</b>\n${escapeHtml(post.link)}` : post.description;
   await bot.api.sendMessage(channelId, text, {
     parse_mode: 'HTML',

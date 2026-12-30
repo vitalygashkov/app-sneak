@@ -1,13 +1,13 @@
-import { fetch as defaultFetch } from './http.js';
-import { getAppId } from './app-link.js';
+import { fetch as defaultFetch, type Fetch } from './http.ts';
+import { getAppId } from './app-link.ts';
 
 /**
  * Reads IDs of all apps ever posted in a public Telegram channel from its web preview (bots can't read channel history).
  * Throws if any page can't be read: an incomplete list would lead to duplicate posts.
  */
-export const fetchPostedAppIds = async (username, { fetch = defaultFetch } = {}) => {
+export const fetchPostedAppIds = async (username: string, { fetch = defaultFetch }: { fetch?: Fetch } = {}) => {
   const channelUrl = `https://t.me/s/${username}`;
-  const ids = new Set();
+  const ids = new Set<string>();
   let before = Infinity;
 
   while (true) {

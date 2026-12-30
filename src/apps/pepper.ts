@@ -1,5 +1,5 @@
-import { PepperSource } from '../sources/pepper.js';
-import { adaptAppPost } from '../app-post.js';
+import { PepperSource } from '../sources/pepper.ts';
+import { adaptAppPost } from '../app-post.ts';
 
 export const PEPPER_DISCUSSION_URL =
   'https://www.pepper.ru/discussions/spisok-vsex-klonov-prilozenii-dostupnyx-v-app-store-357097';

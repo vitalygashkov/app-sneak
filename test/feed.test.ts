@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { Feed } from '../src/feed.js';
+import { Feed } from '../src/feed.ts';
+import type { AppPost } from '../src/source.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
-const post = (id, ageDays) => ({
+const post = (id: number, ageDays: number): AppPost => ({
   author: 'a',
   title: `App ${id}`,
+  description: '',
   link: `https://apps.apple.com/app/id${id}`,
   publishedAt: new Date(Date.now() - ageDays * DAY),
 });
-const source = (...posts) => ({ url: 'stub', fetchPosts: async () => posts });
+const source = (...posts: AppPost[]) => ({ url: 'stub', fetchPosts: async () => posts });
 
 beforeEach(() => {
   vi.stubEnv('THROTTLING_MINUTES', '0');
@@ -36,7 +38,7 @@ it('publishes recent apps missing from the channel once, oldest first, right aft
 
 it('retries an app that failed to send only after reading the channel again', async () => {
   const publish = vi.fn().mockRejectedValueOnce(new Error('network'));
-  const fetchPostedIds = vi.fn(async () => new Set());
+  const fetchPostedIds = vi.fn(async () => new Set<string>());
   const feed = new Feed([source(post(1, 0), post(1, 1))], { fetchPostedIds, publish });
 
   await feed.refresh();

@@ -1,7 +1,14 @@
-import { fetch as defaultFetch } from '../http.js';
-import { hasAppLink, isAppLink } from '../app-link.js';
-import { RAW_URL_PATTERN, extractAnchors, pairLinksWithContext, stripTagsToText } from '../link-context.js';
-import { Source } from '../source.js';
+import { fetch as defaultFetch, type Fetch } from '../http.ts';
+import { hasAppLink, isAppLink } from '../app-link.ts';
+import {
+  RAW_URL_PATTERN,
+  extractAnchors,
+  pairLinksWithContext,
+  stripTagsToText,
+  type Anchor,
+  type LinkResolution,
+} from '../link-context.ts';
+import { Source, type AppPost } from '../source.ts';
 
 const CHALLENGE_MARKERS = [
   'challenge-platform',
@@ -16,7 +23,14 @@ const CHALLENGE_MARKERS = [
 const COMMENT_HEADER_LOOKBACK_CHARS = 3000;
 const MAX_RESOLVED_LINKS_CACHE = 2000;
 
-const extractBalancedDiv = (html, openTagStart) => {
+interface PepperComment {
+  id: number;
+  author: string;
+  publishedAt: Date | null;
+  html: string;
+}
+
+const extractBalancedDiv = (html: string, openTagStart: number) => {
   const openTagEnd = html.indexOf('>', openTagStart);
   if (openTagEnd === -1) return null;
 
@@ -39,7 +53,7 @@ const extractBalancedDiv = (html, openTagStart) => {
   return null;
 };
 
-export const extractCommentListHtml = (pageHtml) => {
+export const extractCommentListHtml = (pageHtml: string) => {
   const match = /<div\b[^>]*\bid\s*=\s*"comment-list"[^>]*>/i.exec(pageHtml);
   if (!match) return null;
 
@@ -47,7 +61,7 @@ export const extractCommentListHtml = (pageHtml) => {
   return extracted ? extracted.innerHtml : null;
 };
 
-const isChallengePage = (html) => {
+const isChallengePage = (html: string) => {
   const lowercase = html.toLowerCase();
   for (const marker of CHALLENGE_MARKERS) {
     if (lowercase.includes(marker)) return true;
@@ -55,7 +69,7 @@ const isChallengePage = (html) => {
   return false;
 };
 
-const parsePepperDate = (headerHtml) => {
+const parsePepperDate = (headerHtml: string) => {
   const timestampPattern = /title="(\d{1,2}\s+[A-Za-z]+\s+\d{4},\s+\d{2}:\d{2}(?::\d{2})?)"/g;
   let rawDate = null;
   let match;
@@ -68,16 +82,16 @@ const parsePepperDate = (headerHtml) => {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
 
-const parseCommentAuthor = (headerHtml, commentId) => {
+const parseCommentAuthor = (headerHtml: string, commentId: number) => {
   const authorPattern = new RegExp(`id\\s*=\\s*"${commentId}_link"[^>]*>([\\s\\S]*?)<\\/div>`, 'i');
   const match = authorPattern.exec(headerHtml);
   if (!match) return '';
   return stripTagsToText(match[1]);
 };
 
-const parseCommentsFromListHtml = (commentListHtml) => {
+const parseCommentsFromListHtml = (commentListHtml: string) => {
   const commentStartPattern = /<div\b[^>]*\bid\s*=\s*"parent_comment_(\d+)"[^>]*>/gi;
-  const comments = [];
+  const comments: PepperComment[] = [];
   let previousEndIndex = 0;
   let match;
 
@@ -105,13 +119,13 @@ const parseCommentsFromListHtml = (commentListHtml) => {
   return comments;
 };
 
-export const parseComments = (pageHtml) => {
+export const parseComments = (pageHtml: string) => {
   const commentListHtml = extractCommentListHtml(pageHtml);
   if (commentListHtml === null) return [];
   return parseCommentsFromListHtml(commentListHtml);
 };
 
-const isPepperHost = (urlString) => {
+const isPepperHost = (urlString: string) => {
   try {
     const { hostname } = new URL(urlString);
     return hostname === 'pepper.ru' || hostname.endsWith('.pepper.ru');
@@ -120,7 +134,7 @@ const isPepperHost = (urlString) => {
   }
 };
 
-const isPepperVisitUrl = (urlString) => {
+const isPepperVisitUrl = (urlString: string) => {
   try {
     const url = new URL(urlString);
     return isPepperHost(url.href) && url.pathname.startsWith('/visit/');
@@ -129,7 +143,7 @@ const isPepperVisitUrl = (urlString) => {
   }
 };
 
-export const unwrapRedirectUrl = (location, baseUrl) => {
+export const unwrapRedirectUrl = (location: string, baseUrl: string) => {
   try {
     const redirectUrl = new URL(location, baseUrl);
     const wrappedUrl = redirectUrl.searchParams.get('url');
@@ -142,18 +156,25 @@ export const unwrapRedirectUrl = (location, baseUrl) => {
   }
 };
 
-const shouldSkipVisitResolution = (anchorText) => RAW_URL_PATTERN.test(anchorText) && !hasAppLink(anchorText);
+const shouldSkipVisitResolution = (anchorText: string) => RAW_URL_PATTERN.test(anchorText) && !hasAppLink(anchorText);
 
-const comparePostsChronologically = (a, b) => {
+interface RawPost extends AppPost {
+  commentId: number;
+  linkIndex: number;
+}
+
+const comparePostsChronologically = (a: RawPost, b: RawPost) => {
   if (a.commentId !== b.commentId) return a.commentId - b.commentId;
   return a.linkIndex - b.linkIndex;
 };
 
 export class PepperSource extends Source {
-  constructor(url, { fetch = defaultFetch } = {}) {
+  fetch: Fetch;
+  resolvedLinks = new Map<string, string>();
+
+  constructor(url: string, { fetch = defaultFetch }: { fetch?: Fetch } = {}) {
     super(url);
     this.fetch = fetch;
-    this.resolvedLinks = new Map();
   }
 
   buildCommentsUrl() {
@@ -162,18 +183,17 @@ export class PepperSource extends Source {
     return pageUrl.href;
   }
 
-  cacheResolvedLink(visitUrl, resolved) {
+  cacheResolvedLink(visitUrl: string, resolved: string) {
     if (this.resolvedLinks.size >= MAX_RESOLVED_LINKS_CACHE) {
-      const oldestKey = this.resolvedLinks.keys().next().value;
+      const [oldestKey] = this.resolvedLinks.keys();
       this.resolvedLinks.delete(oldestKey);
     }
     this.resolvedLinks.set(visitUrl, resolved);
   }
 
-  async resolveVisitUrl(visitUrl) {
-    if (this.resolvedLinks.has(visitUrl)) {
-      return this.resolvedLinks.get(visitUrl);
-    }
+  async resolveVisitUrl(visitUrl: string) {
+    const cached = this.resolvedLinks.get(visitUrl);
+    if (cached) return cached;
 
     try {
       let response = await this.fetch(visitUrl, { method: 'HEAD', redirect: 'manual' });
@@ -206,7 +226,7 @@ export class PepperSource extends Source {
     }
   }
 
-  async resolveAnchorLink(anchor) {
+  async resolveAnchorLink(anchor: Anchor): Promise<LinkResolution> {
     if (isAppLink(anchor.href)) {
       return { status: 'resolved', link: anchor.href };
     }
@@ -224,14 +244,14 @@ export class PepperSource extends Source {
     return { status: 'resolved', link: resolved };
   }
 
-  async fetchPageComments(pageUrl) {
+  async fetchPageComments(pageUrl: string) {
     let response;
     let html;
     try {
       response = await this.fetch(pageUrl);
       html = await response.text();
     } catch (error) {
-      throw new Error(`Failed to fetch Pepper page ${pageUrl}: ${error.message}`, { cause: error });
+      throw new Error(`Failed to fetch Pepper page ${pageUrl}: ${error instanceof Error ? error.message : error}`, { cause: error });
     }
 
     if (!response.ok) {
@@ -252,13 +272,13 @@ export class PepperSource extends Source {
   async fetchPosts() {
     const pageUrl = this.buildCommentsUrl();
     const comments = await this.fetchPageComments(pageUrl);
-    const rawPosts = [];
+    const rawPosts: RawPost[] = [];
 
     for (const comment of comments) {
       const anchors = extractAnchors(comment.html, this.url);
       if (anchors.length === 0) continue;
 
-      const resolutions = new Map();
+      const resolutions = new Map<Anchor, LinkResolution>();
       let hasResolvedApp = false;
       for (const anchor of anchors) {
         const resolution = await this.resolveAnchorLink(anchor);
@@ -287,17 +307,16 @@ export class PepperSource extends Source {
 
     rawPosts.sort(comparePostsChronologically);
 
-    const posts = [];
+    const posts: AppPost[] = [];
 
     for (const rawPost of rawPosts) {
-      const post = {
+      const post: AppPost = {
         author: rawPost.author,
         description: rawPost.description,
         link: rawPost.link,
         publishedAt: rawPost.publishedAt,
       };
-      const index = posts.length;
-      const transformed = this.adapter(post, index, posts);
+      const transformed = this.adapter(post);
       if (!transformed || !transformed.link) continue;
 
       posts.push(transformed);

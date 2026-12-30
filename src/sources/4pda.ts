@@ -1,9 +1,9 @@
 import { DOMParser } from '@xmldom/xmldom';
-import { fetch as defaultFetch } from '../http.js';
-import { extractAppEntries } from '../link-context.js';
-import { Source } from '../source.js';
+import { fetch as defaultFetch, type Fetch } from '../http.ts';
+import { extractAppEntries } from '../link-context.ts';
+import { Source, type AppPost } from '../source.ts';
 
-const tryParseXml = (xmlString) => {
+const tryParseXml = (xmlString: string) => {
   try {
     const parser = new DOMParser();
     return parser.parseFromString(xmlString, 'text/xml');
@@ -16,7 +16,9 @@ const tryParseXml = (xmlString) => {
 
 /** Emits one post per app link: a forum post listing several apps becomes several feed posts. */
 export class _4pdaSource extends Source {
-  constructor(rss, { fetch = defaultFetch } = {}) {
+  fetch: Fetch;
+
+  constructor(rss: string, { fetch = defaultFetch }: { fetch?: Fetch } = {}) {
     super(rss);
     this.fetch = fetch;
   }
@@ -30,16 +32,16 @@ export class _4pdaSource extends Source {
     const xml = tryParseXml(xmlString);
     if (!xml) return [];
     const items = xml.getElementsByTagName('item');
-    const posts = [];
+    const posts: AppPost[] = [];
     for (const item of items) {
-      const title = item.getElementsByTagName('title')[0]?.textContent;
+      const title = item.getElementsByTagName('title')[0]?.textContent ?? '';
       const description = item.getElementsByTagName('description')[0]?.textContent;
       const pubDate = item.getElementsByTagName('pubDate')[0]?.textContent;
-      const link = item.getElementsByTagName('link')[0]?.textContent;
-      const publishedAt = new Date(pubDate);
+      const link = item.getElementsByTagName('link')[0]?.textContent ?? undefined;
+      const publishedAt = pubDate ? new Date(pubDate) : null;
       for (const entry of extractAppEntries(description ?? '', link)) {
-        const post = { author: title, description: entry.text, link: entry.link, publishedAt };
-        const transformed = this.adapter(post, posts.length, posts);
+        const post: AppPost = { author: title, description: entry.text, link: entry.link, publishedAt };
+        const transformed = this.adapter(post);
         if (!transformed) continue;
         const exists = posts.find((p) => p.link === transformed.link);
         if (exists) continue;

@@ -8,13 +8,14 @@ The channel must be **public**: before each refresh the bot reads its `t.me/s/<c
 
 ## Quick start
 
-- Install [Node.js](https://nodejs.org/en/download/)
+- Install [Node.js](https://nodejs.org/en/download/) 26 LTS (22.18 or newer works)
 - Install project dependencies: `npm i`
 
 ### Development
 
 - Copy `.env.example` to `.env.local` and fill in the required environment variables
 - Run the bot: `npm run dev`
+- Check types and run tests: `npm run check`. Node runs `.ts` files without checking types, so run it before pushing
 
 ### Production
 
