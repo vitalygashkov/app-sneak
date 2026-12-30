@@ -1,5 +1,5 @@
 import { fetch as defaultFetch } from '../http.js';
-import { getAppId, hasAppLink, isAppLink } from '../app-link.js';
+import { hasAppLink, isAppLink } from '../app-link.js';
 import { RAW_URL_PATTERN, extractAnchors, pairLinksWithContext, stripTagsToText } from '../link-context.js';
 import { Source } from '../source.js';
 
@@ -154,7 +154,6 @@ export class PepperSource extends Source {
     super(url);
     this.fetch = fetch;
     this.resolvedLinks = new Map();
-    this.seededMaxCommentId = null;
   }
 
   buildCommentsUrl() {
@@ -254,16 +253,8 @@ export class PepperSource extends Source {
     const pageUrl = this.buildCommentsUrl();
     const comments = await this.fetchPageComments(pageUrl);
     const rawPosts = [];
-    let maxCommentId = 0;
 
     for (const comment of comments) {
-      if (comment.id > maxCommentId) {
-        maxCommentId = comment.id;
-      }
-      if (this.seededMaxCommentId !== null && comment.id <= this.seededMaxCommentId) {
-        continue;
-      }
-
       const anchors = extractAnchors(comment.html, this.url);
       if (anchors.length === 0) continue;
 
@@ -294,14 +285,9 @@ export class PepperSource extends Source {
       }
     }
 
-    if (this.seededMaxCommentId === null) {
-      this.seededMaxCommentId = maxCommentId;
-    }
-
     rawPosts.sort(comparePostsChronologically);
 
     const posts = [];
-    const seenIds = new Set();
 
     for (const rawPost of rawPosts) {
       const post = {
@@ -314,9 +300,6 @@ export class PepperSource extends Source {
       const transformed = this.adapter(post, index, posts);
       if (!transformed || !transformed.link) continue;
 
-      const dedupeKey = getAppId(transformed.link) ?? transformed.link;
-      if (seenIds.has(dedupeKey)) continue;
-      seenIds.add(dedupeKey);
       posts.push(transformed);
     }
 

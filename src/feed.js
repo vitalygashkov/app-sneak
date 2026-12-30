@@ -1,5 +1,4 @@
 import { setTimeout as sleep } from 'timers/promises';
-import { EventEmitter } from 'node:events';
 import { dateNow } from './util.js';
 import { getAppId } from './app-link.js';
 
@@ -9,66 +8,104 @@ const getRefreshInterval = () => (process.env.REFRESH_INTERVAL_MINUTES ?? 120) *
 // Delay between requests to each source (10-20 minutes by default)
 const getThrottlingDelay = () => (1 + Math.random()) * (process.env.THROTTLING_MINUTES ?? 10) * 60 * 1000;
 
-export class Feed extends EventEmitter {
-  constructor(sources = []) {
-    super();
-    this.feed = [];
+// Apps missing from the channel are published only if they are newer than this, so old source history never floods it
+const MAX_POST_AGE_DAYS = 14;
+
+const isRecent = (post) => Date.now() - post.publishedAt?.getTime() < MAX_POST_AGE_DAYS * 24 * 60 * 60 * 1000;
+
+const log = (message) => console.log(`[${dateNow()}] ${message}`);
+const logError = (message, error) => console.error(`[${dateNow()}] ${message}`, error);
+
+/**
+ * Publishes apps found in `sources` that are not in the channel yet, including those missed while the bot was off.
+ * `fetchPostedIds` returns IDs of apps already in the channel, `publish` sends one post there.
+ */
+export class Feed {
+  constructor(sources, { fetchPostedIds, publish }) {
     this.sources = sources;
-    this.initializedSources = new WeakSet();
+    this.fetchPostedIds = fetchPostedIds;
+    this.publish = publish;
+    this.postedIds = null;
+    this.failedIds = new Set();
   }
 
-  async addSource(source) {
-    this.sources.push(source);
+  /** Returns false while the channel has never been read: publishing blindly could post duplicates. */
+  async syncPostedIds() {
+    const failedBeforeRead = [...this.failedIds];
+    try {
+      const ids = await this.fetchPostedIds();
+      // A failed send may still have reached the channel, so it's retried only now that `ids` can tell
+      for (const id of failedBeforeRead) {
+        this.failedIds.delete(id);
+        this.postedIds.delete(id);
+      }
+      // Keep IDs published by this process, the channel page may lag behind
+      this.postedIds = new Set([...(this.postedIds ?? []), ...ids]);
+      log(`Found ${ids.size} apps in the channel`);
+    } catch (error) {
+      logError('Failed to read posted apps from the channel:', error);
+    }
+    return this.postedIds !== null;
   }
 
-  async refresh({ skipEmit = false } = {}) {
-    console.log(`[${dateNow()}] Refreshing feed...`);
+  async publishNew(posts) {
+    const stats = { published: 0, failed: 0, alreadyPosted: 0, tooOld: 0 };
+    const oldestFirst = posts.toSorted((a, b) => a.publishedAt - b.publishedAt);
 
-    if (!this.sources.length) {
-      console.log(`[${dateNow()}] No sources added to feed`);
+    for (const post of oldestFirst) {
+      const id = getAppId(post.link);
+      if (this.postedIds.has(id)) {
+        stats.alreadyPosted++;
+        continue;
+      }
+      if (!isRecent(post)) {
+        stats.tooOld++;
+        continue;
+      }
+
+      // Reserved before sending, so an overlapping refresh can't publish it twice
+      this.postedIds.add(id);
+      try {
+        await this.publish(post);
+        stats.published++;
+        log(`Published [${post.author}] ${post.title}: ${post.link}`);
+      } catch (error) {
+        this.failedIds.add(id);
+        stats.failed++;
+        logError(`Failed to publish ${post.link}, will retry on next refresh:`, error);
+      }
+    }
+
+    log(
+      `${posts.length} posts: ${stats.published} published, ${stats.failed} failed, ` +
+        `${stats.alreadyPosted} already in channel, ${stats.tooOld} older than ${MAX_POST_AGE_DAYS} days`,
+    );
+  }
+
+  async refresh() {
+    log('Refreshing feed...');
+    if (!(await this.syncPostedIds())) {
+      log('Skipping refresh until the channel can be read');
       return;
     }
 
     for (const source of this.sources) {
-      console.log(`[${dateNow()}] Fetching posts from ${source.url}`);
-      let posts;
+      log(`Fetching posts from ${source.url}`);
       try {
-        posts = await source.fetchPosts();
+        await this.publishNew(await source.fetchPosts());
       } catch (error) {
-        console.error(`[${dateNow()}] Failed to fetch posts from ${source.url}:`, error);
+        logError(`Failed to fetch posts from ${source.url}:`, error);
         continue;
       }
 
-      const isFirstSuccess = !this.initializedSources.has(source);
-      this.initializedSources.add(source);
-      const shouldSkipEmit = skipEmit || isFirstSuccess;
-
-      console.log(`[${dateNow()}] Found ${posts.length} posts`);
-
-      for (const post of posts) {
-        const existing = this.feed.find((p) => getAppId(p.link) === getAppId(post.link));
-        if (existing) {
-          console.log(`[${dateNow()}] Post already exists in feed: ${post.link}`);
-          continue;
-        }
-        console.log(`[${dateNow()}] [${post.author}] ${post.title}: ${post.link}`);
-        this.feed.push(post);
-        if (shouldSkipEmit) continue;
-        this.emit('update', post);
-        await this.onUpdate?.(post);
-      }
-
       const delay = getThrottlingDelay();
-      console.log(`[${dateNow()}] Waiting for ${Math.round(delay / 1000)}s before parsing next source...`);
+      log(`Waiting for ${Math.round(delay / 1000)}s before parsing next source...`);
       await sleep(delay);
     }
   }
 
   async watch({ interval = getRefreshInterval() } = {}) {
-    const isInit = this.feed.length === 0;
-    await this.refresh({ skipEmit: isInit }); // Notify about new updates only after initialization
-    return setInterval(async () => {
-      await this.refresh();
-    }, interval);
+    await this.refresh();
+    return setInterval(() => this.refresh(), interval);
   }
 }

@@ -20,8 +20,8 @@ ${anchor(vtb)} - ВТБ инвестиции<br /><br />${anchor(alfa)} - Аль
   const posts = await source.with(adaptAppPost).fetchPosts();
 
   expect(posts.map(({ title, link }) => ({ title, link }))).toEqual([
-    { title: 'ВТБ Инвестиции', link: vtb },
-    { title: 'Альфа-Банк Беларусь', link: alfa },
+    { title: 'ВТБ Инвестиции', link: 'https://apps.apple.com/app/id6825755059' },
+    { title: 'Альфа-Банк Беларусь', link: 'https://apps.apple.com/app/id6828524389' },
   ]);
 });
 

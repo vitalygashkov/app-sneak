@@ -4,6 +4,8 @@ App Sneak is a service for web scraping information about the latest updates of 
 
 The service has integration with **Telegram**: a **bot** for sending notifications to the specified Telegram channel.
 
+The channel must be **public**: before each refresh the bot reads its `t.me/s/<channel>` page to find out which apps were already posted. Apps from the last 14 days that are missing there get published, including those that appeared while the bot was off.
+
 ## Quick start
 
 - Install [Node.js](https://nodejs.org/en/download/)
