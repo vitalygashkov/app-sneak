@@ -1,6 +1,6 @@
-import { isAppLink } from './app-link.js';
+import { isAppLink } from './app-link.ts';
 
-const NAMED_ENTITIES = Object.assign(Object.create(null), {
+const NAMED_ENTITIES: Partial<Record<string, string>> = Object.assign(Object.create(null), {
   nbsp: ' ',
   amp: '&',
   lt: '<',
@@ -13,14 +13,25 @@ const NAMED_ENTITIES = Object.assign(Object.create(null), {
   raquo: '»',
 });
 
+export interface Anchor {
+  start: number;
+  end: number;
+  href: string;
+  innerHtml: string;
+  anchorText: string;
+}
+
+/** `unresolved` is an app link that could not be followed: it's left out, but still separates the texts around it. */
+export type LinkResolution = { status: 'resolved'; link: string } | { status: 'unresolved' | 'skip'; link: null };
+
 const LINK_PLACEHOLDER_PREFIX = '\u0000LINK_';
 const LINK_PLACEHOLDER_SUFFIX = '\u0000';
 export const RAW_URL_PATTERN = /^https?:\/\//i;
 const MAX_UNICODE_CODE_POINT = 0x10ffff;
 
-const decodeHtmlEntities = (text) =>
+const decodeHtmlEntities = (text: string) =>
   text
-    .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (match, dec, hex, name) => {
+    .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (match: string, dec: string | undefined, hex: string, name: string | undefined) => {
       if (name) return NAMED_ENTITIES[name.toLowerCase()] ?? match;
       const codePoint = dec ? Number(dec) : parseInt(hex, 16);
       if (!Number.isInteger(codePoint) || codePoint < 0 || codePoint > MAX_UNICODE_CODE_POINT) {
@@ -30,12 +41,12 @@ const decodeHtmlEntities = (text) =>
     })
     .replace(/\u00a0/g, ' ');
 
-export const stripTagsToText = (html) =>
+export const stripTagsToText = (html: string) =>
   decodeHtmlEntities(html.replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
 
-const htmlToLines = (html) => {
+const htmlToLines = (html: string) => {
   const withBreaks = html
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(?:p|li|div)>/gi, '\n')
@@ -51,9 +62,9 @@ const htmlToLines = (html) => {
     .trim();
 };
 
-export const extractAnchors = (contentHtml, baseUrl) => {
+export const extractAnchors = (contentHtml: string, baseUrl?: string) => {
   const anchorPattern = /<a\b[^>]*\bhref\s*=\s*"([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
-  const anchors = [];
+  const anchors: Anchor[] = [];
   let match;
 
   while ((match = anchorPattern.exec(contentHtml)) !== null) {
@@ -79,13 +90,13 @@ export const extractAnchors = (contentHtml, baseUrl) => {
   return anchors;
 };
 
-const joinCleanParts = (parts) =>
+const joinCleanParts = (parts: string[]) =>
   parts
     .map((part) => part.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
     .join(' ');
 
-const getSameLineContext = (tokenizedText, tokenIndex) => {
+const getSameLineContext = (tokenizedText: string, tokenIndex: number) => {
   const token = `${LINK_PLACEHOLDER_PREFIX}${tokenIndex}${LINK_PLACEHOLDER_SUFFIX}`;
   const index = tokenizedText.indexOf(token);
   if (index === -1) return { before: '', after: '' };
@@ -117,24 +128,27 @@ const getSameLineContext = (tokenizedText, tokenIndex) => {
   return { before, after };
 };
 
-const stripSameLineSuffix = (segment, consumedPrefix) => {
+const stripSameLineSuffix = (segment: string, consumedPrefix: string) => {
   if (!consumedPrefix || !segment.startsWith(consumedPrefix)) return segment;
   return segment.slice(consumedPrefix.length).trim();
 };
 
-const stripSameLinePrefix = (segment, consumedSuffix) => {
+const stripSameLinePrefix = (segment: string, consumedSuffix: string) => {
   if (!consumedSuffix || !segment.endsWith(consumedSuffix)) return segment;
   return segment.slice(0, segment.length - consumedSuffix.length).trim();
 };
 
-const isNote = (text) => /^\([^()]*\)$/.test(text);
+const isNote = (text: string) => /^\([^()]*\)$/.test(text);
 
 /**
  * Pairs every app link in a post with the text that describes it, so posts listing several apps keep their names apart.
- * `resolutions` maps each anchor to `{ status: 'resolved' | 'unresolved' | 'skip', link }`.
  */
-export const pairLinksWithContext = (contentHtml, allAnchors, resolutions) => {
-  const candidates = [];
+export const pairLinksWithContext = (
+  contentHtml: string,
+  allAnchors: Anchor[],
+  resolutions: Map<Anchor, LinkResolution>,
+) => {
+  const candidates: { link: string | null; anchorText: string }[] = [];
   let tokenizedHtml = '';
   let cursor = 0;
 
@@ -173,7 +187,7 @@ export const pairLinksWithContext = (contentHtml, allAnchors, resolutions) => {
   const defaultSide = !segments[0] && Boolean(segments[candidates.length]) ? 'after' : 'before';
   const sameLines = candidates.map((_, index) => getSameLineContext(tokenizedText, index));
 
-  const results = [];
+  const results: { link: string; text: string }[] = [];
   // Last text on its own line, shared by the links below it that have no text or only a note like "(Россия)"
   let heading = '';
   for (let i = 0; i < candidates.length; i++) {
@@ -218,9 +232,9 @@ export const pairLinksWithContext = (contentHtml, allAnchors, resolutions) => {
 };
 
 /** Extracts `{ link, text }` entries from post HTML that links to the App Store or TestFlight directly. */
-export const extractAppEntries = (contentHtml, baseUrl) => {
+export const extractAppEntries = (contentHtml: string, baseUrl?: string) => {
   const anchors = extractAnchors(contentHtml, baseUrl);
-  const resolutions = new Map(
+  const resolutions = new Map<Anchor, LinkResolution>(
     anchors.map((anchor) => [
       anchor,
       isAppLink(anchor.href) ? { status: 'resolved', link: anchor.href } : { status: 'skip', link: null },

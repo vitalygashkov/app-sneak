@@ -63,7 +63,7 @@ const APP_NAME_RULES = [
   { name: 'Premier', pattern: /(?<![a-zа-яё0-9])premier(?![a-zа-яё0-9])/ },
 ];
 
-export const parseAppName = (text) => {
+export const parseAppName = (text: string) => {
   const normalized = text
     .replace(/<[^>]+>/g, ' ')
     .replace(/https?:\/\/\S+/gi, ' ')

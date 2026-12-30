@@ -1,9 +1,9 @@
 const TESTFLIGHT_APP_ID = '899247664';
 const APP_STORE_ID_PATTERN = /^id(\d+)$/;
 
-export const hasAppLink = (text) => text.includes('apps.apple.com/') || text.includes('testflight.apple.com/');
+export const hasAppLink = (text: string) => text.includes('apps.apple.com/') || text.includes('testflight.apple.com/');
 
-const parseHttpUrl = (link) => {
+const parseHttpUrl = (link: string) => {
   try {
     const url = new URL(link);
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
@@ -13,7 +13,7 @@ const parseHttpUrl = (link) => {
   }
 };
 
-const extractAppId = (url) => {
+const extractAppId = (url: URL) => {
   const segments = url.pathname.split('/');
   if (url.hostname === 'testflight.apple.com') {
     if (segments[1] !== 'join') return undefined;
@@ -30,13 +30,13 @@ const extractAppId = (url) => {
   return undefined;
 };
 
-export const getAppId = (link) => {
+export const getAppId = (link: string) => {
   const url = parseHttpUrl(link);
   if (!url) return undefined;
   return extractAppId(url);
 };
 
-export const isAppLink = (link) => {
+export const isAppLink = (link: string) => {
   const url = parseHttpUrl(link);
   if (!url) return false;
 
@@ -55,7 +55,7 @@ export const isAppLink = (link) => {
 };
 
 /** Shortest link to the same app: no region, name or query. Expects a link accepted by `isAppLink`. */
-export const toShortLink = (link) => {
+export const toShortLink = (link: string) => {
   const id = getAppId(link);
   return new URL(link).hostname === 'testflight.apple.com'
     ? `https://testflight.apple.com/join/${id}`

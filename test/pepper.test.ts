@@ -4,13 +4,24 @@ import {
   extractCommentListHtml,
   parseComments,
   unwrapRedirectUrl,
-} from '../src/sources/pepper.js';
-import { adaptAppPost } from '../src/app-post.js';
+} from '../src/sources/pepper.ts';
+import { adaptAppPost } from '../src/app-post.ts';
+import type { Fetch } from '../src/http.ts';
 
 const DISCUSSION_URL =
   'https://www.pepper.ru/discussions/spisok-vsex-klonov-prilozenii-dostupnyx-v-app-store-357097';
 
-const buildCommentHtml = ({ id, author, timestamp, bodyHtml }) => `
+const buildCommentHtml = ({
+  id,
+  author,
+  timestamp,
+  bodyHtml,
+}: {
+  id: number;
+  author: string;
+  timestamp: string;
+  bodyHtml: string;
+}) => `
   <div id="post_${id}">
     <div id="${id}_link">${author}</div>
     <div title="${timestamp.slice(0, -3)} cursor-pointer" title="${timestamp}">relative</div>
@@ -22,7 +33,7 @@ const buildCommentHtml = ({ id, author, timestamp, bodyHtml }) => `
   </div>
 `;
 
-const buildPageHtml = (commentsHtml, topCommentHtml = '') => `
+const buildPageHtml = (commentsHtml: string, topCommentHtml = '') => `
   <!DOCTYPE html>
   <html>
     <body>
@@ -35,7 +46,11 @@ const buildPageHtml = (commentsHtml, topCommentHtml = '') => `
   </html>
 `;
 
-const makeResponse = ({ status = 200, body = '', headers = {} } = {}) => ({
+const makeResponse = ({
+  status = 200,
+  body = '',
+  headers = {},
+}: { status?: number; body?: string; headers?: Record<string, string> } = {}) => ({
   ok: status >= 200 && status < 300,
   status,
   headers: new Headers(headers),
@@ -189,7 +204,7 @@ describe('PepperSource.fetchPosts', () => {
       ['https://www.pepper.ru/visit/discussion-comments-4/20100000/11', 'https://apps.apple.com/kz/app/testflight/id899247664?l=ru'],
     ]);
 
-    const mockFetch = vi.fn(async (url) => {
+    const mockFetch = vi.fn<Fetch>(async (url) => {
       if (url.startsWith(DISCUSSION_URL)) {
         return makeResponse({ status: 200, body: pageHtml });
       }
@@ -256,7 +271,7 @@ describe('PepperSource.fetchPosts', () => {
     );
 
     let attempt = 0;
-    const mockFetch = vi.fn(async (url) => {
+    const mockFetch = vi.fn<Fetch>(async (url) => {
       if (url.startsWith(DISCUSSION_URL)) {
         attempt++;
         return makeResponse({ status: 200, body: nextHtml });
@@ -308,7 +323,7 @@ describe('PepperSource.fetchPosts', () => {
     );
 
     let attempt = 0;
-    const mockFetch = vi.fn(async (url) => {
+    const mockFetch = vi.fn<Fetch>(async (url) => {
       if (url.startsWith(DISCUSSION_URL)) {
         attempt++;
         return makeResponse({ status: 200, body: partialHtml });

@@ -1,32 +1,44 @@
 import { setTimeout as sleep } from 'timers/promises';
-import { dateNow } from './util.js';
-import { getAppId } from './app-link.js';
+import { dateNow } from './util.ts';
+import { getAppId } from './app-link.ts';
+import type { AppPost, Source } from './source.ts';
 
 // Refresh all feed sources (every 2 hours by default)
-const getRefreshInterval = () => (process.env.REFRESH_INTERVAL_MINUTES ?? 120) * 60 * 1000;
+const getRefreshInterval = () => Number(process.env.REFRESH_INTERVAL_MINUTES ?? 120) * 60 * 1000;
 
 // Delay between requests to each source (10-20 minutes by default)
-const getThrottlingDelay = () => (1 + Math.random()) * (process.env.THROTTLING_MINUTES ?? 10) * 60 * 1000;
+const getThrottlingDelay = () => (1 + Math.random()) * Number(process.env.THROTTLING_MINUTES ?? 10) * 60 * 1000;
 
 // Apps missing from the channel are published only if they are newer than this, so old source history never floods it
 const MAX_POST_AGE_DAYS = 14;
 
-const isRecent = (post) => Date.now() - post.publishedAt?.getTime() < MAX_POST_AGE_DAYS * 24 * 60 * 60 * 1000;
+const isRecent = ({ publishedAt }: AppPost) =>
+  publishedAt !== null && Date.now() - publishedAt.getTime() < MAX_POST_AGE_DAYS * 24 * 60 * 60 * 1000;
 
-const log = (message) => console.log(`[${dateNow()}] ${message}`);
-const logError = (message, error) => console.error(`[${dateNow()}] ${message}`, error);
+const log = (message: string) => console.log(`[${dateNow()}] ${message}`);
+const logError = (message: string, error: unknown) => console.error(`[${dateNow()}] ${message}`, error);
+
+interface FeedOptions {
+  fetchPostedIds: () => Promise<Set<string>>;
+  publish: (post: AppPost) => Promise<void>;
+}
 
 /**
  * Publishes apps found in `sources` that are not in the channel yet, including those missed while the bot was off.
  * `fetchPostedIds` returns IDs of apps already in the channel, `publish` sends one post there.
  */
 export class Feed {
-  constructor(sources, { fetchPostedIds, publish }) {
+  sources: Pick<Source, 'url' | 'fetchPosts'>[];
+  fetchPostedIds: FeedOptions['fetchPostedIds'];
+  publish: FeedOptions['publish'];
+  postedIds = new Set<string>();
+  channelWasRead = false;
+  failedIds = new Set<string>();
+
+  constructor(sources: Feed['sources'], { fetchPostedIds, publish }: FeedOptions) {
     this.sources = sources;
     this.fetchPostedIds = fetchPostedIds;
     this.publish = publish;
-    this.postedIds = null;
-    this.failedIds = new Set();
   }
 
   /** Returns false while the channel has never been read: publishing blindly could post duplicates. */
@@ -40,20 +52,22 @@ export class Feed {
         this.postedIds.delete(id);
       }
       // Keep IDs published by this process, the channel page may lag behind
-      this.postedIds = new Set([...(this.postedIds ?? []), ...ids]);
+      this.postedIds = new Set([...this.postedIds, ...ids]);
+      this.channelWasRead = true;
       log(`Found ${ids.size} apps in the channel`);
     } catch (error) {
       logError('Failed to read posted apps from the channel:', error);
     }
-    return this.postedIds !== null;
+    return this.channelWasRead;
   }
 
-  async publishNew(posts) {
+  async publishNew(posts: AppPost[]) {
     const stats = { published: 0, failed: 0, alreadyPosted: 0, tooOld: 0 };
-    const oldestFirst = posts.toSorted((a, b) => a.publishedAt - b.publishedAt);
+    const oldestFirst = posts.toSorted((a, b) => Number(a.publishedAt) - Number(b.publishedAt));
 
     for (const post of oldestFirst) {
       const id = getAppId(post.link);
+      if (!id) throw new Error(`Not an app link: ${post.link}`);
       if (this.postedIds.has(id)) {
         stats.alreadyPosted++;
         continue;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getAppId, isAppLink, toShortLink } from '../src/app-link.js';
+import { getAppId, isAppLink, toShortLink } from '../src/app-link.ts';
 
 describe('app-link', () => {
   it('extracts numeric ID from App Store URLs even when slug starts with id', () => {
