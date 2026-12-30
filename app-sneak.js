@@ -43,4 +43,6 @@ const fetchPostedIds = async () => {
 };
 
 const feed = new Feed([sanctionedPepper, tbank4pda, sber4pda, sanctioned4pda], { fetchPostedIds, publish });
+// Waits until Telegram is reachable: after a system boot the network may not be up yet
+await bot.init();
 feed.watch();
