@@ -20,9 +20,10 @@ const tryRun = (command, ...args) => {
 };
 
 // process.execPath points inside one exact version, which the next Node upgrade may delete.
-// The same binary found through PATH (Homebrew, mise) usually keeps working.
+// The same binary found through PATH (Homebrew, mise) usually keeps working, except fnm's per-shell links.
 const findNode = () => {
-  const candidates = process.env.PATH.split(delimiter).map((dir) => join(dir, 'node'));
+  const dirs = process.env.PATH.split(delimiter).filter((dir) => !dir.includes('fnm_multishells'));
+  const candidates = dirs.map((dir) => join(dir, 'node'));
   const isCurrentNode = (path) => existsSync(path) && realpathSync(path) === realpathSync(process.execPath);
   return candidates.find(isCurrentNode) ?? process.execPath;
 };
@@ -31,11 +32,12 @@ const getProgram = () => [findNode(), '--env-file=.env.local', 'app-sneak.js'];
 
 const systemd = () => {
   const name = 'app-sneak.service';
+  const file = join(homedir(), '.config/systemd/user', name);
   const escape = (value) => value.replaceAll('%', '%%');
   const quote = (value) => `"${escape(value).replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
 
   return {
-    file: join(homedir(), '.config/systemd/user', name),
+    file,
     logs: 'journalctl --user -u app-sneak -f',
     render: () => `[Unit]
 Description=App Sneak
@@ -51,15 +53,17 @@ RestartSec=${RESTART_DELAY_SECONDS}
 WantedBy=default.target
 `,
     start: () => {
-      run('systemctl', '--user', 'daemon-reload');
-      run('systemctl', '--user', 'enable', name);
-      run('systemctl', '--user', 'restart', name);
       // Without lingering, user services start at login and stop at logout
       if (!tryRun('loginctl', 'enable-linger', userInfo().username)) {
         console.warn('To start the bot at boot, before you log in, run: sudo loginctl enable-linger "$USER"');
       }
+      run('systemctl', '--user', 'daemon-reload');
+      run('systemctl', '--user', 'enable', name);
+      run('systemctl', '--user', 'restart', name);
     },
-    stop: () => tryRun('systemctl', '--user', 'disable', '--now', name),
+    stop: () => {
+      if (existsSync(file)) run('systemctl', '--user', 'disable', '--now', name);
+    },
     cleanup: () => run('systemctl', '--user', 'daemon-reload'),
   };
 };
@@ -70,7 +74,10 @@ const launchd = () => {
   const file = join(homedir(), 'Library/LaunchAgents', `${label}.plist`);
   const logPath = join(homedir(), 'Library/Logs', `${label}.log`);
   const string = (value) => `<string>${value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</string>`;
-  const stop = () => tryRun('launchctl', 'bootout', '--wait', `${domain}/${label}`);
+  const stop = () => {
+    const isLoaded = tryRun('launchctl', 'print', `${domain}/${label}`);
+    if (isLoaded) run('launchctl', 'bootout', '--wait', `${domain}/${label}`);
+  };
 
   return {
     file,
@@ -110,6 +117,7 @@ const install = (service) => {
   console.log(`App Sneak runs in the background and will start with the system.\nLogs: ${service.logs}`);
 };
 
+/** A failed stop throws before the service file is removed, so uninstall can be repeated. */
 const uninstall = (service) => {
   service.stop();
   rmSync(service.file, { force: true });

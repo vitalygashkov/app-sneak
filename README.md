@@ -28,7 +28,7 @@ On Linux (systemd) and macOS, the bot can run without an open terminal, restart 
 
 - Stop the bot if it already runs in a terminal: two copies conflict with each other
 - Install and start: `npm run service:install`
-- Apply updates after `git pull`: run `npm run service:install` again
+- Update: `git pull`, `npm i`, then `npm run service:install` again
 - Stop and remove: `npm run service:uninstall`
 
 Logs: `journalctl --user -u app-sneak -f` on Linux, `~/Library/Logs/app-sneak.log` on macOS. On macOS the bot starts when you log in.
